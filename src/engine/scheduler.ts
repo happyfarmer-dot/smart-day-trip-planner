@@ -766,6 +766,37 @@ export function generateDayPlan(allPois: POI[], config: PlannerConfig): DayPlan 
       : undefined;
 
   const stops = buildStopsFromSequence(ordered, config, allPois, finalOutbound);
+
+  // Align return arrival time within 30 minutes of configured endMinutes
+  if (isRadiusMode && stops.length > 0 && !config.stayOverrides) {
+    const retLeg = estimateTransitLeg(
+      stops[stops.length - 1].poi,
+      anchor,
+      config.transportMode
+    );
+    let estReturn =
+      stops[stops.length - 1].departureMinutes + retLeg.durationMinutes;
+    let guard = 0;
+    while (config.endMinutes - estReturn > 30 && guard++ < 40) {
+      let progressed = false;
+      for (let i = 0; i < stops.length; i++) {
+        if (config.endMinutes - estReturn <= 30) break;
+        if (stops[i].stayMinutes >= 180) continue;
+        if (estReturn + 15 > config.endMinutes + 5) break;
+
+        stops[i].stayMinutes += 15;
+        stops[i].departureMinutes += 15;
+        for (let j = i + 1; j < stops.length; j++) {
+          stops[j].arrivalMinutes += 15;
+          stops[j].departureMinutes += 15;
+        }
+        estReturn += 15;
+        progressed = true;
+      }
+      if (!progressed) break;
+    }
+  }
+
   return summarizePlan(stops, eligible.length, config, warnings, finalOutbound);
 }
 

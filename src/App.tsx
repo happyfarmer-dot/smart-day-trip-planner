@@ -72,6 +72,8 @@ export function App() {
   const [flyTrigger, setFlyTrigger] = useState(0);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [mobileTarget, setMobileTarget] = useState<'map' | 'itinerary'>('map');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationKey, setGenerationKey] = useState(0);
 
   const [gmapsKey, setGmapsKey] = useState(() => getSavedGoogleMapsApiKey());
   const [showKeyModal, setShowKeyModal] = useState(false);
@@ -235,13 +237,27 @@ export function App() {
   }, [osrmRouteKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleGenerate = () => {
+    setIsGenerating(true);
     const cleaned: PlannerConfig = {
       ...config,
       excludedPoiIds: [],
       rainySwaps: {},
+      stayOverrides: undefined,
     };
     setConfig(cleaned);
     setPlan(generateDayPlan(allPois, cleaned));
+    setGenerationKey((k) => k + 1);
+
+    setTimeout(() => {
+      setIsGenerating(false);
+      setToastMsg('已為您編排全新行程');
+      setTimeout(() => setToastMsg(null), 2200);
+      if (window.innerWidth < 1024) {
+        document
+          .getElementById('itinerary-section')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 380);
   };
 
   const handleTransportChange = (mode: TransportMode) => {
@@ -418,22 +434,22 @@ export function App() {
   }, [plan.stops.length]);
 
   return (
-    <div className="min-h-screen bg-[#f6f5f0] text-zinc-900 flex flex-col">
-      {/* Top Navbar — Single-row frosted editorial header */}
-      <header className="bg-white/85 backdrop-blur-md border-b border-zinc-200/80 px-4 sm:px-6 py-3 sticky top-0 z-30">
+    <div className="min-h-screen bg-[#111316] text-zinc-100 flex flex-col">
+      {/* Top Navbar — Single-row frosted dark header */}
+      <header className="bg-[#16191e]/85 backdrop-blur-md border-b border-white/[0.07] px-4 sm:px-6 py-3 sticky top-0 z-30">
         <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-zinc-900 text-white flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-teal-500 text-zinc-950 flex items-center justify-center shadow-xs shrink-0">
               <MapIcon className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-[15px] font-bold tracking-tight text-zinc-900 truncate">
+              <h1 className="text-sm sm:text-[15px] font-bold tracking-tight text-zinc-100 truncate">
                 智慧旅程安排系統
-                <span className="hidden sm:inline font-medium text-zinc-400 ml-1.5">
+                <span className="hidden sm:inline font-medium text-zinc-500 ml-1.5">
                   Smart Day-Trip Planner
                 </span>
               </h1>
-              <p className="text-[11px] text-zinc-500 hidden md:block">
+              <p className="text-[11px] text-zinc-400 hidden md:block">
                 空間圈選自動同步 · OSRM 真實路網 · 回程車程預留 · 多點導航匯出
               </p>
             </div>
@@ -442,11 +458,11 @@ export function App() {
           <div className="flex items-center gap-2 shrink-0">
             <span
               data-testid="poi-pool-badge"
-              className="text-[11px] text-zinc-500 hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-100/90 tabular-nums"
+              className="text-[11px] text-zinc-400 hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.05] ring-1 ring-inset ring-white/[0.08] tabular-nums"
             >
               <span>候選庫 {allPois.length} 筆</span>
               {livePois.length > 0 && (
-                <span className="text-teal-700 font-semibold">
+                <span className="text-teal-400 font-semibold">
                   （含地圖同步 {livePois.length} 筆）
                 </span>
               )}
@@ -456,8 +472,8 @@ export function App() {
               onClick={() => setShowKeyModal((v) => !v)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
                 gmapsKey
-                  ? 'bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-600/20 hover:bg-teal-100/70'
-                  : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200/80'
+                  ? 'bg-teal-500/15 text-teal-300 ring-1 ring-inset ring-teal-400/25 hover:bg-teal-500/25'
+                  : 'bg-white/[0.07] text-zinc-200 hover:bg-white/[0.12]'
               }`}
             >
               <KeyRound className="w-3.5 h-3.5" />
@@ -473,8 +489,8 @@ export function App() {
 
         {/* Google Maps API Key 設定面板 */}
         {showKeyModal && (
-          <div className="max-w-[1440px] mx-auto mt-3 p-3 rounded-xl border border-zinc-200 bg-[#f6f5f0] flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-semibold text-zinc-700">
+          <div className="max-w-[1440px] mx-auto mt-3 p-3 rounded-xl border border-white/[0.08] bg-[#191c21] flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold text-zinc-300">
               Google Maps API 金鑰
             </span>
             <input
@@ -482,19 +498,19 @@ export function App() {
               value={keyDraft}
               onChange={(e) => setKeyDraft(e.target.value)}
               placeholder="貼上 AIza... 開頭的 API 金鑰（僅存於瀏覽器 localStorage）"
-              className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs focus:outline-none focus:border-zinc-900"
+              className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-white/10 bg-[#111316] text-zinc-100 placeholder:text-zinc-500 text-xs focus:outline-none focus:border-teal-400"
             />
             <button
               type="button"
               onClick={handleSaveGmapsKey}
-              className="px-3.5 py-1.5 rounded-lg bg-zinc-900 text-white font-semibold hover:bg-zinc-800 transition cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-teal-500 text-zinc-950 font-semibold hover:bg-teal-400 transition cursor-pointer"
             >
               儲存並切換資料源
             </button>
             <button
               type="button"
               onClick={() => setShowKeyModal(false)}
-              className="p-1.5 text-zinc-500 hover:text-zinc-900 cursor-pointer"
+              className="p-1.5 text-zinc-400 hover:text-zinc-100 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -512,6 +528,7 @@ export function App() {
             searchQuery={searchQuery}
             searchResults={searchResults}
             isFetchingMap={isFetchingMap}
+            isGenerating={isGenerating}
             mapDbStatus={mapDbStatus}
             onSearchQueryChange={setSearchQuery}
             onSearchSubmit={(kw) => handleFetchLiveMapDb(kw)}
@@ -542,6 +559,7 @@ export function App() {
             config={config}
             allPois={allPois}
             focusedPoiId={focusedPoiId}
+            generationKey={generationKey}
             savedPlans={savedPlans}
             onFocusStop={(id) => setFocusedPoiId(id)}
             onToggleLock={handleToggleLock}
@@ -559,7 +577,7 @@ export function App() {
       {toastMsg && (
         <div
           data-testid="toast-msg"
-          className="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-zinc-900 text-white text-xs font-medium shadow-xl"
+          className="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-teal-500 text-zinc-950 text-xs font-semibold shadow-xl"
         >
           {toastMsg}
         </div>
@@ -571,7 +589,7 @@ export function App() {
           type="button"
           data-testid="mobile-float-toggle"
           onClick={handleMobileFloatingScroll}
-          className="md:hidden fixed bottom-5 right-4 z-40 px-4 py-2.5 rounded-full bg-zinc-900/92 backdrop-blur-md text-white text-xs font-semibold shadow-xl ring-1 ring-white/15 active:scale-95 transition"
+          className="md:hidden fixed bottom-5 right-4 z-40 px-4 py-2.5 rounded-full bg-[#22262e]/95 backdrop-blur-md text-zinc-100 text-xs font-semibold shadow-xl ring-1 ring-white/15 active:scale-95 transition"
         >
           {mobileTarget === 'map' ? '檢視地圖' : '檢視行程'}
         </button>

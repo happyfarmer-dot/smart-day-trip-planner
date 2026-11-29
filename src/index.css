@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f6f5f0;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f1efe9;
-  --ink-primary: #18181b;
-  --ink-secondary: #52525b;
-  --ink-muted: #71717a;
-  --accent-teal: #0f766e;
-  --accent-terracotta: #c2410c;
-  --border-hairline: rgba(24, 24, 27, 0.08);
+  --bg-canvas: #111316;
+  --bg-surface: #191c21;
+  --bg-elevated: #22262e;
+  --ink-primary: #f1f3f5;
+  --ink-secondary: #a1a8b3;
+  --ink-muted: #727985;
+  --accent-teal: #14b8a6;
+  --accent-amber: #f59e0b;
+  --border-hairline: rgba(255, 255, 255, 0.08);
 }
 
 body {
@@ -22,14 +22,14 @@ body {
   letter-spacing: -0.01em;
 }
 
-/* Elevated editorial card */
+/* Elevated dark graphite card */
 .surface-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: 1rem;
   box-shadow:
-    0 1px 2px rgba(24, 24, 27, 0.03),
-    0 8px 24px -14px rgba(24, 24, 27, 0.08);
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 10px 28px -14px rgba(0, 0, 0, 0.55);
 }
 
 /* Hide scrollbars on horizontal pill rows */
@@ -41,13 +41,13 @@ body {
   scrollbar-width: none;
 }
 
-/* Refined range sliders */
+/* Refined dark range sliders */
 input[type='range'] {
   -webkit-appearance: none;
   appearance: none;
   height: 5px;
   border-radius: 9999px;
-  background: #e4e2da;
+  background: #2b303a;
   outline: none;
 }
 input[type='range']::-webkit-slider-thumb {
@@ -56,19 +56,51 @@ input[type='range']::-webkit-slider-thumb {
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: #18181b;
-  border: 2.5px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(24, 24, 27, 0.28);
+  background: #14b8a6;
+  border: 2.5px solid #191c21;
+  box-shadow: 0 0 0 1px rgba(20, 184, 166, 0.45), 0 2px 6px rgba(0, 0, 0, 0.5);
   cursor: pointer;
   transition: transform 0.15s ease;
 }
 input[type='range']::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
+  transform: scale(1.15);
 }
 
-/* Cleaner Leaflet popups */
+/* Soften map tile glare in dark UI */
+.leaflet-tile-pane {
+  filter: brightness(0.86) contrast(1.05) saturate(0.92);
+}
+
 .leaflet-popup-content-wrapper {
   border-radius: 12px !important;
-  box-shadow: 0 10px 30px -10px rgba(24, 24, 27, 0.22) !important;
-  border: 1px solid rgba(24, 24, 27, 0.08);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Generate button shimmer & stop card entrance animation */
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+.animate-shimmer-sweep {
+  animation: shimmer-sweep 0.75s ease-in-out infinite;
+}
+
+@keyframes stop-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-stop-enter {
+  animation: stop-enter 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

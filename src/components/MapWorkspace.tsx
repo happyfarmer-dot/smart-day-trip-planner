@@ -258,23 +258,23 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
       id="map-section"
       className="surface-card overflow-hidden scroll-mt-16"
     >
-      <div className="px-4 py-3 border-b border-zinc-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="px-4 py-3 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 flex-wrap">
           <span
             data-testid="map-region-title"
-            className="font-bold text-zinc-900 tracking-tight"
+            className="font-bold text-zinc-100 tracking-tight"
           >
             {regionLabel}互動地圖
           </span>
           {plan.isOsrmRouted && (
             <span
               data-testid="osrm-badge"
-              className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-600/20 text-[10px] font-semibold"
+              className="px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-300 ring-1 ring-inset ring-teal-400/25 text-[10px] font-semibold"
             >
               OSRM 真實路網
             </span>
           )}
-          <span className="text-zinc-400">
+          <span className="text-zinc-500">
             {config.geoFilter.mode === 'radius' ? (
               <>
                 <span className="hidden md:inline">· 點擊地圖移動出發點</span>
@@ -287,19 +287,19 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
         </div>
 
         {/* 極簡圖例 */}
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-400">
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-600 border border-white shadow-xs inline-block" />
+            <span className="w-2.5 h-2.5 rounded-full bg-red-500 border border-white/80 shadow-xs inline-block" />
             出發點
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-3.5 h-3.5 rounded-full bg-zinc-900 text-white text-[9px] inline-flex items-center justify-center font-bold">
+            <span className="w-3.5 h-3.5 rounded-full bg-teal-500 text-zinc-950 text-[9px] inline-flex items-center justify-center font-bold">
               1
             </span>
             已排入
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-700 inline-block" />
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
             候選景點
           </span>
         </div>
