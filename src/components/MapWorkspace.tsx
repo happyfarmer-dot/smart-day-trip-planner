@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet-draw';
 import 'leaflet-draw/dist/leaflet.draw.css';
+import { MapPin } from 'lucide-react';
 import {
   Circle,
   MapContainer,
@@ -70,15 +71,32 @@ function createNumberedIcon(num: number, isFocused: boolean) {
 const anchorIcon = L.divIcon({
   className: 'custom-anchor-pin',
   html: `<div style="
-    width: 16px;
-    height: 16px;
-    border-radius: 9999px;
-    background: #dc2626;
-    border: 3px solid #ffffff;
-    box-shadow: 0 2px 8px rgba(220,38,38,0.45);
-  "></div>`,
-  iconSize: [16, 16],
-  iconAnchor: [8, 8],
+    position: relative;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  ">
+    <div style="
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: rgba(239, 68, 68, 0.28);
+    "></div>
+    <div style="
+      position: relative;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #ef4444;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(220,38,38,0.55);
+    "></div>
+  </div>`,
+  iconSize: [24, 24],
+  iconAnchor: [12, 12],
 });
 
 const MapController: React.FC<{
@@ -86,8 +104,18 @@ const MapController: React.FC<{
   allPois: POI[];
   focusedPoiId: string | null;
   flyTrigger: number;
+  isPinningOrigin: boolean;
+  onPinOrigin: (lat: number, lng: number) => void;
   onUpdateConfig: (updater: (prev: PlannerConfig) => PlannerConfig) => void;
-}> = ({ config, allPois, focusedPoiId, flyTrigger, onUpdateConfig }) => {
+}> = ({
+  config,
+  allPois,
+  focusedPoiId,
+  flyTrigger,
+  isPinningOrigin,
+  onPinOrigin,
+  onUpdateConfig,
+}) => {
   const map = useMap();
   const prevTriggerRef = useRef(flyTrigger);
   const drawnLayerRef = useRef<L.FeatureGroup | null>(null);
@@ -116,17 +144,8 @@ const MapController: React.FC<{
 
   useMapEvents({
     click(e) {
-      if (config.geoFilter.mode === 'radius') {
-        onUpdateConfig((prev) => ({
-          ...prev,
-          geoFilter:
-            prev.geoFilter.mode === 'radius'
-              ? {
-                  ...prev.geoFilter,
-                  center: { lat: e.latlng.lat, lng: e.latlng.lng },
-                }
-              : prev.geoFilter,
-        }));
+      if (isPinningOrigin || config.geoFilter.mode === 'radius') {
+        onPinOrigin(e.latlng.lat, e.latlng.lng);
       }
     },
   });
@@ -241,6 +260,30 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
   onSelectPoi,
   onToggleLock,
 }) => {
+  const [isPinningOrigin, setIsPinningOrigin] = useState(false);
+  const [pinNotice, setPinNotice] = useState<string | null>(null);
+
+  const handlePinOrigin = (lat: number, lng: number) => {
+    onUpdateConfig((prev) => ({
+      ...prev,
+      geoFilter:
+        prev.geoFilter.mode === 'radius'
+          ? {
+              ...prev.geoFilter,
+              center: { lat, lng },
+            }
+          : {
+              mode: 'radius',
+              center: { lat, lng },
+              maxDistanceKm: 30,
+              intraZoneDistanceKm: 10,
+            },
+    }));
+    setIsPinningOrigin(false);
+    setPinNotice(`已釘選起始點 (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+    setTimeout(() => setPinNotice(null), 2600);
+  };
+
   const stopOrderMap = new Map<string, number>();
   plan.stops.forEach((s, idx) => stopOrderMap.set(s.poi.id, idx + 1));
 
@@ -274,23 +317,26 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
               OSRM 真實路網
             </span>
           )}
-          <span className="text-zinc-500">
-            {config.geoFilter.mode === 'radius' ? (
-              <>
-                <span className="hidden md:inline">· 點擊地圖移動出發點</span>
-                <span className="md:hidden">· 點擊地圖移動出發點</span>
-              </>
-            ) : (
-              '· 使用右上角工具微調多邊形範圍'
-            )}
-          </span>
+          <button
+            type="button"
+            data-testid="pin-origin-btn"
+            onClick={() => setIsPinningOrigin((v) => !v)}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer ${
+              isPinningOrigin
+                ? 'bg-red-500 text-white shadow-xs ring-2 ring-red-400/40'
+                : 'bg-[#22262e] text-zinc-200 hover:bg-[#2b303a] ring-1 ring-inset ring-white/10'
+            }`}
+          >
+            <MapPin className="w-3 h-3" />
+            {isPinningOrigin ? '點擊地圖釘選中（取消）' : '釘選起始點'}
+          </button>
         </div>
 
         {/* 極簡圖例 */}
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-400">
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-red-500 border border-white/80 shadow-xs inline-block" />
-            出發點
+            出發點（可拖曳）
           </span>
           <span className="flex items-center gap-1.5">
             <span className="w-3.5 h-3.5 rounded-full bg-teal-500 text-zinc-950 text-[9px] inline-flex items-center justify-center font-bold">
@@ -305,7 +351,27 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
         </div>
       </div>
 
-      <div className="h-[390px] w-full relative" data-testid="map-container">
+      <div
+        className={`h-[390px] w-full relative ${isPinningOrigin ? 'cursor-crosshair' : ''}`}
+        data-testid="map-container"
+      >
+        {isPinningOrigin && (
+          <div
+            data-testid="pin-origin-banner"
+            className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-[1000] px-3.5 py-1.5 rounded-full bg-red-500/95 text-white text-xs font-semibold shadow-lg backdrop-blur-sm whitespace-nowrap"
+          >
+            點擊地圖任一位置即可釘選為出發起始點
+          </div>
+        )}
+        {pinNotice && !isPinningOrigin && (
+          <div
+            data-testid="pin-origin-notice"
+            className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-[1000] px-3.5 py-1.5 rounded-full bg-[#191c21]/95 text-teal-300 ring-1 ring-teal-400/30 text-xs font-semibold shadow-lg backdrop-blur-sm whitespace-nowrap"
+          >
+            {pinNotice}
+          </div>
+        )}
+
         <MapContainer
           center={initialCenter}
           zoom={12}
@@ -322,10 +388,12 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
             allPois={allPois}
             focusedPoiId={focusedPoiId}
             flyTrigger={flyTrigger}
+            isPinningOrigin={isPinningOrigin}
+            onPinOrigin={handlePinOrigin}
             onUpdateConfig={onUpdateConfig}
           />
 
-          {/* 距離半徑圈 */}
+          {/* 距離半徑圈與可拖曳起始點釘選標記 */}
           {config.geoFilter.mode === 'radius' && (
             <>
               <Circle
@@ -348,8 +416,20 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
                   config.geoFilter.center.lng,
                 ]}
                 icon={anchorIcon}
+                draggable={true}
+                eventHandlers={{
+                  dragend(e) {
+                    const marker = e.target as L.Marker;
+                    const pos = marker.getLatLng();
+                    handlePinOrigin(pos.lat, pos.lng);
+                  },
+                }}
               >
-                <Popup>出發錨點（半徑 {config.geoFilter.maxDistanceKm} km）</Popup>
+                <Popup>
+                  出發起始點（半徑 {config.geoFilter.maxDistanceKm} km）
+                  <br />
+                  可直接拖曳此紅點或點擊地圖重新釘選
+                </Popup>
               </Marker>
             </>
           )}
