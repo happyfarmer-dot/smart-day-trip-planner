@@ -102,33 +102,33 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   return (
     <div className="space-y-4">
       {/* 1. 空間圈選與雙層距離控制 + 關鍵字搜尋 */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+      <section className="surface-card p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <Compass className="w-3.5 h-3.5 text-blue-600" />
-            1. 空間範圍與距離
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+            <Compass className="w-3.5 h-3.5 text-teal-700" />
+            01 · 空間範圍與距離
           </h2>
           <span
             data-testid="eligible-count"
-            className="text-xs font-medium px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200"
+            className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-800 ring-1 ring-inset ring-orange-600/15 tabular-nums"
           >
             {eligibleCount} 個符合景點
           </span>
         </div>
 
         {/* 全台 22 縣市：區域分頁 + 橫向可滑動膠囊列 */}
-        <div className="space-y-1.5">
-          <div className="grid grid-cols-5 gap-1 p-1 rounded-lg bg-slate-100 text-[11px]">
+        <div className="space-y-2">
+          <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-[#f1efe9] text-[11px]">
             {TAIWAN_REGIONS.map((reg) => (
               <button
                 key={reg.id}
                 type="button"
                 data-testid={`region-${reg.id}`}
                 onClick={() => setActiveRegion(reg.id)}
-                className={`py-1 rounded-md font-medium transition cursor-pointer ${
+                className={`py-1.5 rounded-lg font-medium transition cursor-pointer ${
                   activeRegion === reg.id
-                    ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-zinc-900 shadow-xs font-semibold'
+                    : 'text-zinc-500 hover:text-zinc-900'
                 }`}
               >
                 {reg.label}
@@ -137,7 +137,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           </div>
 
           <div
-            className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+            className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar"
             data-testid="city-pills-row"
           >
             {regionCities.map((hub) => {
@@ -148,10 +148,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                   type="button"
                   data-testid={`city-${hub.id}`}
                   onClick={() => onCityPreset(hub)}
-                  className={`px-2.5 py-1 rounded-full border text-[11px] font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
+                  className={`px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
                     active
-                      ? 'border-blue-500 bg-blue-50 text-blue-700 font-semibold'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      ? 'bg-zinc-900 text-white font-semibold shadow-xs'
+                      : 'bg-[#f6f5f0] text-zinc-600 hover:bg-zinc-200/70'
                   }`}
                 >
                   {hub.name}
@@ -162,7 +162,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
         </div>
 
         {/* 雙模式切換 */}
-        <div className="grid grid-cols-2 gap-2 text-xs">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#f1efe9] text-xs">
           <button
             type="button"
             data-testid="mode-radius"
@@ -186,10 +186,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 },
               }))
             }
-            className={`py-2 px-2.5 rounded-lg border font-medium transition ${
+            className={`py-1.5 px-2.5 rounded-lg font-medium transition cursor-pointer ${
               config.geoFilter.mode === 'radius'
-                ? 'border-blue-500 bg-blue-50 text-blue-700'
-                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                ? 'bg-white text-zinc-900 shadow-xs font-semibold'
+                : 'text-zinc-500 hover:text-zinc-900'
             }`}
           >
             錨點＋雙層距離
@@ -218,10 +218,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 };
               })
             }
-            className={`py-2 px-2.5 rounded-lg border font-medium transition ${
+            className={`py-1.5 px-2.5 rounded-lg font-medium transition cursor-pointer ${
               config.geoFilter.mode === 'polygon'
-                ? 'border-blue-500 bg-blue-50 text-blue-700'
-                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                ? 'bg-white text-zinc-900 shadow-xs font-semibold'
+                : 'text-zinc-500 hover:text-zinc-900'
             }`}
           >
             多邊形自由圈選
@@ -437,11 +437,11 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       </section>
 
       {/* 2. 景點類型與地圖評分篩選 */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+      <section className="surface-card p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <Tag className="w-3.5 h-3.5 text-blue-600" />
-            2. 景點類型與地圖評分篩選
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+            <Tag className="w-3.5 h-3.5 text-teal-700" />
+            02 · 景點類型與評分
           </h2>
           <button
             type="button"
@@ -454,7 +454,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                     : CATEGORY_METAS.map((c) => c.id),
               }))
             }
-            className="text-xs text-blue-600 hover:underline"
+            className="text-[11px] font-medium text-teal-700 hover:text-teal-900 cursor-pointer"
           >
             全選 / 清除
           </button>
@@ -469,10 +469,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 type="button"
                 data-testid={`cat-${cat.id}`}
                 onClick={() => toggleCategory(cat.id)}
-                className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition ${
+                className={`px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
                   active
-                    ? `${cat.bgClass} shadow-xs`
-                    : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                    ? 'bg-zinc-900 text-white shadow-xs'
+                    : 'bg-[#f6f5f0] text-zinc-600 hover:bg-zinc-200/70'
                 }`}
               >
                 {cat.label}
@@ -482,9 +482,9 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
         </div>
 
         {/* 地圖評分與口碑篩選 */}
-        <div className="pt-2.5 border-t border-slate-100 space-y-2.5">
-          <div className="space-y-1">
-            <div className="text-[11px] font-medium text-slate-500">
+        <div className="pt-3 border-t border-zinc-100 space-y-2.5">
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-medium text-zinc-500">
               最低 Google 評分
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -502,10 +502,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                   onClick={() =>
                     onChange((prev) => ({ ...prev, minRating: opt.val }))
                   }
-                  className={`px-2.5 py-1 rounded-full border text-[11px] font-medium transition cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer ${
                     config.minRating === opt.val
-                      ? 'border-amber-400 bg-amber-50 text-amber-800 font-semibold'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      ? 'bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-600/25 font-semibold'
+                      : 'bg-[#f6f5f0] text-zinc-600 hover:bg-zinc-200/70'
                   }`}
                 >
                   {opt.label}
@@ -514,9 +514,9 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1">
-            <div className="text-[11px] font-medium text-slate-500">
-              最低評論數（防洗評）
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-medium text-zinc-500">
+              最低評論數
             </div>
             <div className="flex flex-wrap gap-1.5">
               {[
@@ -532,10 +532,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                   onClick={() =>
                     onChange((prev) => ({ ...prev, minReviews: opt.val }))
                   }
-                  className={`px-2.5 py-1 rounded-full border text-[11px] font-medium transition cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer ${
                     config.minReviews === opt.val
-                      ? 'border-blue-400 bg-blue-50 text-blue-700 font-semibold'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      ? 'bg-zinc-900 text-white font-semibold'
+                      : 'bg-[#f6f5f0] text-zinc-600 hover:bg-zinc-200/70'
                   }`}
                 >
                   {opt.label}
@@ -547,20 +547,20 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       </section>
 
       {/* 3. 時間、節奏與交通方式 */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+      <section className="surface-card p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-blue-600" />
-            3. 時間、節奏與交通方式
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-teal-700" />
+            03 · 時間、節奏與交通
           </h2>
-          <span className="text-xs font-semibold text-slate-700 tabular-nums">
+          <span className="text-xs font-semibold text-zinc-800 tabular-nums">
             共 {totalHours.toFixed(0)} 小時
           </span>
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-xs">
           <div>
-            <label className="block text-slate-500 mb-1">出發時間</label>
+            <label className="block text-[11px] text-zinc-500 mb-1">出發時間</label>
             <select
               data-testid="start-time"
               value={config.startMinutes}
@@ -572,7 +572,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                   endMinutes: Math.max(prev.endMinutes, start + 180),
                 }));
               }}
-              className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+              className="w-full rounded-xl border border-zinc-200 bg-[#f6f5f0] px-2 py-1.5 text-xs font-medium text-zinc-900 focus:outline-none focus:border-zinc-900"
             >
               {TIME_OPTIONS.slice(0, -3).map((m) => (
                 <option key={m} value={m}>
@@ -584,7 +584,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           <div>
             <label
               data-testid="end-time-label"
-              className="block text-slate-500 mb-1 text-[11px] whitespace-nowrap"
+              className="block text-zinc-500 mb-1 text-[11px] whitespace-nowrap"
             >
               回到出發點的時間
             </label>
@@ -597,7 +597,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                   endMinutes: Math.max(prev.startMinutes + 120, Number(e.target.value)),
                 }))
               }
-              className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+              className="w-full rounded-xl border border-zinc-200 bg-[#f6f5f0] px-2 py-1.5 text-xs font-medium text-zinc-900 focus:outline-none focus:border-zinc-900"
             >
               {TIME_OPTIONS.filter((m) => m > config.startMinutes + 120).map((m) => (
                 <option key={m} value={m}>
@@ -607,13 +607,13 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             </select>
           </div>
           <div>
-            <label className="block text-slate-500 mb-1">出發星期</label>
+            <label className="block text-[11px] text-zinc-500 mb-1">出發星期</label>
             <select
               value={config.dayOfWeek}
               onChange={(e) =>
                 onChange((prev) => ({ ...prev, dayOfWeek: Number(e.target.value) }))
               }
-              className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+              className="w-full rounded-xl border border-zinc-200 bg-[#f6f5f0] px-2 py-1.5 text-xs font-medium text-zinc-900 focus:outline-none focus:border-zinc-900"
             >
               {WEEKDAYS.map((d) => (
                 <option key={d.value} value={d.value}>
@@ -626,7 +626,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
         {/* 交通方式選擇器 */}
         <div className="space-y-1.5">
-          <div className="text-[11px] text-slate-500">主要交通工具</div>
+          <div className="text-[11px] text-zinc-500">主要交通工具</div>
           <div className="grid grid-cols-4 gap-1.5 text-xs">
             {TRANSPORT_OPTIONS.map((opt) => (
               <button
@@ -634,10 +634,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 type="button"
                 data-testid={`transport-${opt.id}`}
                 onClick={() => onTransportChange(opt.id)}
-                className={`py-1.5 px-1 rounded-lg border font-medium flex flex-col items-center gap-0.5 transition cursor-pointer ${
+                className={`py-2 px-1 rounded-xl font-medium flex flex-col items-center gap-1 transition cursor-pointer ${
                   config.transportMode === opt.id
-                    ? 'border-blue-500 bg-blue-50 text-blue-700'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    ? 'bg-zinc-900 text-white shadow-xs'
+                    : 'bg-[#f6f5f0] text-zinc-600 hover:bg-zinc-200/70'
                 }`}
               >
                 {opt.icon}
@@ -659,10 +659,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               key={p.id}
               type="button"
               onClick={() => onChange((prev) => ({ ...prev, pace: p.id }))}
-              className={`p-2 rounded-lg border text-center transition ${
+              className={`p-2 rounded-xl text-center transition cursor-pointer ${
                 config.pace === p.id
-                  ? 'border-blue-500 bg-blue-50 text-blue-700 font-semibold'
-                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  ? 'bg-zinc-900 text-white font-semibold shadow-xs'
+                  : 'bg-[#f6f5f0] text-zinc-600 hover:bg-zinc-200/70'
               }`}
             >
               <div>{p.label}</div>
@@ -673,18 +673,18 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       </section>
 
       {/* 4. 預算金額與傾向 */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+      <section className="surface-card p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <DollarSign className="w-3.5 h-3.5 text-blue-600" />
-            4. 預算與消費傾向
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+            <DollarSign className="w-3.5 h-3.5 text-teal-700" />
+            04 · 預算與消費傾向
           </h2>
-          <span className="text-xs font-bold text-slate-800 tabular-nums">
+          <span className="text-xs font-bold text-zinc-900 tabular-nums">
             NT$ {config.budgetNtd.toLocaleString()}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <input
             data-testid="budget-slider"
             type="range"
@@ -695,7 +695,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             onChange={(e) =>
               onChange((prev) => ({ ...prev, budgetNtd: Number(e.target.value) }))
             }
-            className="flex-1 accent-blue-600"
+            className="flex-1"
           />
           <input
             data-testid="budget-input"
@@ -710,7 +710,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 budgetNtd: Math.max(0, Number(e.target.value)),
               }))
             }
-            className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-xs text-right tabular-nums"
+            className="w-20 rounded-xl border border-zinc-200 bg-[#f6f5f0] px-2.5 py-1 text-xs text-right font-semibold tabular-nums focus:outline-none focus:border-zinc-900"
           />
         </div>
 
@@ -726,10 +726,10 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               key={b.id}
               type="button"
               onClick={() => onChange((prev) => ({ ...prev, budgetTendency: b.id }))}
-              className={`py-1.5 rounded-lg border font-medium transition ${
+              className={`py-1.5 rounded-xl font-medium transition cursor-pointer ${
                 config.budgetTendency === b.id
-                  ? 'border-blue-500 bg-blue-50 text-blue-700'
-                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  ? 'bg-zinc-900 text-white font-semibold shadow-xs'
+                  : 'bg-[#f6f5f0] text-zinc-600 hover:bg-zinc-200/70'
               }`}
             >
               {b.label}
@@ -743,9 +743,9 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
         type="button"
         data-testid="generate-btn"
         onClick={onGenerate}
-        className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer"
+        className="w-full py-3.5 px-4 rounded-2xl bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white font-semibold text-sm shadow-md flex items-center justify-center gap-2 transition cursor-pointer"
       >
-        <Sparkles className="w-4 h-4" />
+        <Sparkles className="w-4 h-4 text-amber-300" />
         生成整日行程
       </button>
     </div>

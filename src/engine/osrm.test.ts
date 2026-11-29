@@ -114,4 +114,25 @@ describe('OSRM Routing & Return-Time Reservation', () => {
     expect(mockFetch).not.toHaveBeenCalled();
     expect(result).toBe(plan);
   });
+
+  it('fills a long day (10:00 -> 23:00, 60km) instead of returning at 15:xx', () => {
+    const longDayConfig: PlannerConfig = {
+      ...baseConfig,
+      geoFilter: {
+        mode: 'radius',
+        center: { lat: 24.155, lng: 120.655 },
+        maxDistanceKm: 60,
+        intraZoneDistanceKm: 10,
+      },
+      selectedCategories: ['nature', 'food', 'cafe', 'art', 'shop', 'heritage'],
+      startMinutes: 600, // 10:00
+      endMinutes: 1380, // 23:00
+      transportMode: 'scooter',
+    };
+    const plan = generateDayPlan(POIS, longDayConfig);
+    expect(plan.stops.length).toBeGreaterThanOrEqual(6);
+    expect(plan.returnArrivalMinutes).toBeDefined();
+    expect(plan.returnArrivalMinutes!).toBeGreaterThanOrEqual(1140); // >= 19:00
+    expect(plan.returnArrivalMinutes!).toBeLessThanOrEqual(1395); // <= 23:15
+  });
 });

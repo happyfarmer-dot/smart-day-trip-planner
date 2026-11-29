@@ -32,13 +32,13 @@ function createCandidateIcon(inRange: boolean) {
   return L.divIcon({
     className: 'custom-poi-dot',
     html: `<div style="
-      width: ${inRange ? 13 : 9}px;
-      height: ${inRange ? 13 : 9}px;
+      width: ${inRange ? 12 : 8}px;
+      height: ${inRange ? 12 : 8}px;
       border-radius: 9999px;
-      background: ${inRange ? '#f97316' : '#94a3b8'};
+      background: ${inRange ? '#c2410c' : '#a1a1aa'};
       border: 2px solid #ffffff;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.35);
-      opacity: ${inRange ? 1 : 0.4};
+      box-shadow: 0 1px 4px rgba(24,24,27,0.3);
+      opacity: ${inRange ? 0.95 : 0.35};
     "></div>`,
     iconSize: [14, 14],
     iconAnchor: [7, 7],
@@ -52,7 +52,7 @@ function createNumberedIcon(num: number, isFocused: boolean) {
       width: ${isFocused ? 30 : 26}px;
       height: ${isFocused ? 30 : 26}px;
       border-radius: 9999px;
-      background: ${isFocused ? '#1d4ed8' : '#2563eb'};
+      background: ${isFocused ? '#0f766e' : '#18181b'};
       color: #ffffff;
       font-weight: 700;
       font-size: 12px;
@@ -60,7 +60,7 @@ function createNumberedIcon(num: number, isFocused: boolean) {
       align-items: center;
       justify-content: center;
       border: 2.5px solid #ffffff;
-      box-shadow: 0 2px 8px rgba(37,99,235,0.45);
+      box-shadow: 0 3px 10px rgba(24,24,27,0.35);
     ">${num}</div>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
@@ -73,9 +73,9 @@ const anchorIcon = L.divIcon({
     width: 16px;
     height: 16px;
     border-radius: 9999px;
-    background: #ef4444;
+    background: #dc2626;
     border: 3px solid #ffffff;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    box-shadow: 0 2px 8px rgba(220,38,38,0.45);
   "></div>`,
   iconSize: [16, 16],
   iconAnchor: [8, 8],
@@ -256,56 +256,56 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
   return (
     <div
       id="map-section"
-      className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm scroll-mt-16"
+      className="surface-card overflow-hidden scroll-mt-16"
     >
-      <div className="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="px-4 py-3 border-b border-zinc-100 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 flex-wrap">
           <span
             data-testid="map-region-title"
-            className="font-bold text-slate-800"
+            className="font-bold text-zinc-900 tracking-tight"
           >
             {regionLabel}互動地圖
           </span>
           {plan.isOsrmRouted && (
             <span
               data-testid="osrm-badge"
-              className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold"
+              className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-600/20 text-[10px] font-semibold"
             >
               OSRM 真實路網
             </span>
           )}
-          <span className="text-slate-500">
+          <span className="text-zinc-400">
             {config.geoFilter.mode === 'radius' ? (
               <>
-                <span className="hidden md:inline">· 點擊右側地圖移動出發錨點</span>
-                <span className="md:hidden">· 點擊下方地圖移動出發錨點</span>
+                <span className="hidden md:inline">· 點擊地圖移動出發點</span>
+                <span className="md:hidden">· 點擊地圖移動出發點</span>
               </>
             ) : (
-              '· 使用右上角工具繪製或微調多邊形範圍'
+              '· 使用右上角工具微調多邊形範圍'
             )}
           </span>
         </div>
 
-        {/* 統一顏色圖例 */}
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
-          <span className="flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-500 border border-white shadow-xs inline-block" />
-            出發錨點（紅色）
+        {/* 極簡圖例 */}
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-red-600 border border-white shadow-xs inline-block" />
+            出發點
           </span>
-          <span className="flex items-center gap-1">
-            <span className="w-3.5 h-3.5 rounded-full bg-blue-600 text-white text-[9px] inline-flex items-center justify-center font-bold">
+          <span className="flex items-center gap-1.5">
+            <span className="w-3.5 h-3.5 rounded-full bg-zinc-900 text-white text-[9px] inline-flex items-center justify-center font-bold">
               1
             </span>
-            已排入路線（藍色）
+            已排入
           </span>
-          <span className="flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block" />
-            範圍內候選（橘色）
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-orange-700 inline-block" />
+            候選景點
           </span>
         </div>
       </div>
 
-      <div className="h-[380px] w-full relative" data-testid="map-container">
+      <div className="h-[390px] w-full relative" data-testid="map-container">
         <MapContainer
           center={initialCenter}
           zoom={12}
@@ -335,11 +335,11 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
                 ]}
                 radius={config.geoFilter.maxDistanceKm * 1000}
                 pathOptions={{
-                  color: '#2563eb',
-                  weight: 2,
-                  dashArray: '6 4',
-                  fillColor: '#3b82f6',
-                  fillOpacity: 0.08,
+                  color: '#0f766e',
+                  weight: 1.5,
+                  dashArray: '6 5',
+                  fillColor: '#0f766e',
+                  fillOpacity: 0.06,
                 }}
               />
               <Marker
@@ -365,7 +365,7 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
                   ]) as [number, number][]
                 }
                 pathOptions={{
-                  color: '#2563eb',
+                  color: '#0f766e',
                   weight: 1.5,
                   fillOpacity: 0.06,
                 }}
@@ -377,9 +377,9 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
             <Polyline
               positions={routeLatLngs}
               pathOptions={{
-                color: '#2563eb',
-                weight: 3.5,
-                opacity: 0.85,
+                color: '#0f766e',
+                weight: 4,
+                opacity: 0.88,
               }}
             />
           )}

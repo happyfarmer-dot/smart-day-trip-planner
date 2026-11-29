@@ -110,57 +110,61 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
   return (
     <div id="itinerary-section" className="space-y-4 scroll-mt-16">
       {/* KPI & 預算摘要卡片 */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">智慧一日行程表</h2>
-            <p className="text-xs text-slate-500">
+      <div className="surface-card p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base font-bold tracking-tight text-zinc-900">
+                智慧一日行程表
+              </h2>
+              {plan.returnArrivalMinutes !== undefined && (
+                <span
+                  data-testid="summary-return-arrival"
+                  className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-600/20 tabular-nums"
+                >
+                  預計返抵 {formatMinutes(plan.returnArrivalMinutes)}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-zinc-500 tabular-nums">
               共 {plan.stops.length} 站 · 總移動 {plan.totalDistanceKm} km
               {plan.outboundLeg && (
-                <span className="ml-1 text-blue-700 font-medium">
+                <span className="ml-1 text-zinc-600">
                   （含去程 {plan.outboundLeg.distanceKm} km · 約{' '}
                   {plan.outboundLeg.durationMinutes} 分）
                 </span>
               )}
-              {plan.returnArrivalMinutes !== undefined && (
-                <span
-                  data-testid="summary-return-arrival"
-                  className="ml-1.5 text-emerald-700 font-semibold tabular-nums"
-                >
-                  · 預計返抵 {formatMinutes(plan.returnArrivalMinutes)}
-                </span>
-              )}
             </p>
           </div>
+
           <div className="text-right">
             <div
               data-testid="total-cost"
-              className={`text-base font-bold tabular-nums ${
-                plan.isOverBudget ? 'text-amber-600' : 'text-slate-900'
+              className={`text-lg font-bold tracking-tight tabular-nums ${
+                plan.isOverBudget ? 'text-orange-700' : 'text-zinc-900'
               }`}
             >
               NT$ {plan.totalCostNtd.toLocaleString()}
-              <span className="text-xs font-normal text-slate-500">
+              <span className="text-xs font-normal text-zinc-400">
                 {' '}
                 / {config.budgetNtd.toLocaleString()}
               </span>
             </div>
             <div
               data-testid="budget-breakdown"
-              className="text-[11px] text-slate-500 tabular-nums"
+              className="text-[11px] text-zinc-500 tabular-nums"
             >
-              門票體驗 NT$ {plan.totalTicketAndActivityCost} · 餐飲咖啡 NT${' '}
-              {plan.totalFoodCost} · 購物伴手禮 NT$ {plan.totalShopCost} · 交通停車 NT${' '}
-              {plan.totalTransitCost}
+              門票 {plan.totalTicketAndActivityCost} · 餐飲 {plan.totalFoodCost} ·
+              購物 {plan.totalShopCost} · 交通 {plan.totalTransitCost}
             </div>
           </div>
         </div>
 
         {/* 預算條 */}
-        <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+        <div className="w-full h-1.5 rounded-full bg-[#efede6] overflow-hidden">
           <div
-            className={`h-full transition-all duration-300 ${
-              plan.isOverBudget ? 'bg-amber-500' : 'bg-blue-600'
+            className={`h-full rounded-full transition-all duration-300 ${
+              plan.isOverBudget ? 'bg-orange-600' : 'bg-zinc-900'
             }`}
             style={{ width: `${budgetPct}%` }}
           />
@@ -172,44 +176,44 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
             {plan.warnings.map((w, i) => (
               <div
                 key={i}
-                className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+                className="flex items-start gap-2 rounded-xl bg-amber-50/90 ring-1 ring-inset ring-amber-600/20 px-3 py-2 text-xs text-amber-900"
               >
-                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />
                 <span>{w}</span>
               </div>
             ))}
           </div>
         )}
 
-        {/* 匯出按鈕區：滿版主按鈕 + 等寬雙欄 */}
+        {/* 匯出按鈕區 */}
         {plan.stops.length > 0 && (
-          <div className="space-y-2 pt-2 border-t border-slate-100">
+          <div className="space-y-2 pt-3 border-t border-zinc-100">
             <a
               data-testid="export-gmaps"
               href={gmapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+              className="w-full py-2.5 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-xs transition"
             >
               <Navigation className="w-3.5 h-3.5" />
               匯出 Google Maps 多點導航
             </a>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 type="button"
                 data-testid="export-markdown"
                 onClick={handleCopyMarkdown}
-                className="w-full py-2 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center justify-center gap-1.5 transition"
+                className="py-2 px-3 rounded-xl bg-[#f6f5f0] hover:bg-zinc-200/70 text-zinc-700 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
                 {copied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    已複製文字
+                    <Check className="w-3.5 h-3.5 text-teal-700" />
+                    已複製
                   </>
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5" />
-                    複製行程文字
+                    複製文字
                   </>
                 )}
               </button>
@@ -217,39 +221,37 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
                 type="button"
                 data-testid="export-ics"
                 onClick={handleDownloadIcs}
-                className="w-full py-2 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center justify-center gap-1.5 transition"
+                className="py-2 px-3 rounded-xl bg-[#f6f5f0] hover:bg-zinc-200/70 text-zinc-700 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5" />
                 下載 .ics
               </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 data-testid="export-share-url"
                 onClick={handleCopyShareLink}
-                className="w-full py-2 px-3 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 text-xs font-medium flex items-center justify-center gap-1.5 transition"
+                className="py-2 px-3 rounded-xl bg-[#f6f5f0] hover:bg-zinc-200/70 text-zinc-700 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
-                {shareCopied ? '✅ 已複製分享連結' : '🔗 複製分享連結'}
+                {shareCopied ? '已複製連結' : '分享連結'}
               </button>
               <button
                 type="button"
                 data-testid="save-plan-btn"
                 onClick={onSavePlan}
-                className="w-full py-2 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center justify-center gap-1.5 transition"
+                className="py-2 px-3 rounded-xl bg-[#f6f5f0] hover:bg-zinc-200/70 text-zinc-700 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
-                💾 儲存目前方案
+                儲存方案
               </button>
             </div>
             {savedPlans.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
-                <span className="text-slate-500">📂 已存方案：</span>
+                <span className="text-zinc-400">已存方案</span>
                 {savedPlans.map((sp) => (
                   <button
                     key={sp.id}
                     type="button"
                     onClick={() => onLoadPlan(sp)}
-                    className="px-2 py-0.5 rounded-full border border-slate-200 bg-slate-50 hover:border-blue-400 hover:text-blue-700 transition"
+                    className="px-2.5 py-0.5 rounded-full bg-[#f1efe9] text-zinc-700 hover:bg-zinc-900 hover:text-white transition cursor-pointer"
                   >
                     {sp.label}
                   </button>
@@ -261,9 +263,9 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
       </div>
 
       {/* 時間軸卡片列表 */}
-      <div className="space-y-2" data-testid="itinerary-list">
+      <div className="space-y-2.5" data-testid="itinerary-list">
         {plan.stops.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">
+          <div className="surface-card p-10 text-center text-xs text-zinc-500">
             目前沒有排定行程，請調整左側範圍或條件後點擊「生成整日行程」。
           </div>
         ) : (
@@ -271,14 +273,14 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
             {plan.outboundLeg && plan.stops[0] && (
               <div
                 data-testid="outbound-leg"
-                className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/80 px-3 py-2 text-xs text-blue-800"
+                className="flex items-center gap-2.5 rounded-2xl bg-white/80 ring-1 ring-inset ring-zinc-200/80 px-4 py-2.5 text-xs text-zinc-700"
               >
-                <Navigation className="w-3.5 h-3.5 shrink-0 text-blue-600" />
+                <Navigation className="w-3.5 h-3.5 shrink-0 text-teal-700" />
                 <span className="font-medium tabular-nums">
-                  出發點 → 第 1 站（去程移動：{plan.outboundLeg.modeLabel} ·{' '}
+                  出發點 → 第 1 站 · {plan.outboundLeg.modeLabel}{' '}
                   {plan.outboundLeg.distanceKm} km · 約{' '}
                   {plan.outboundLeg.durationMinutes} 分鐘 ·{' '}
-                  {plan.outboundLeg.costLabel}）
+                  {plan.outboundLeg.costLabel}
                 </span>
               </div>
             )}
@@ -303,14 +305,14 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
                 <React.Fragment key={`${stop.poi.id}-${idx}`}>
                   {/* 站間交通連接線 */}
                   {stop.transitFromPrev && (
-                    <div className="flex items-center gap-2 pl-5 py-0.5 text-[11px] text-slate-500">
-                      <div className="w-0.5 h-5 bg-slate-200" />
+                    <div className="flex items-center gap-2.5 pl-6 py-0.5 text-[11px] text-zinc-500">
+                      <div className="w-px h-5 bg-zinc-300" />
                       <span
                         data-testid={`transit-leg-${idx}`}
-                        className={`px-2.5 py-0.5 rounded-full border tabular-nums ${
+                        className={`px-2.5 py-0.5 rounded-full tabular-nums ${
                           stop.transitFromPrev.isLongWalk
-                            ? 'bg-amber-50 border-amber-300 text-amber-800 font-medium'
-                            : 'bg-slate-100 border-slate-200 text-slate-600'
+                            ? 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20 font-medium'
+                            : 'bg-[#efede6] text-zinc-600'
                         }`}
                       >
                         {stop.transitFromPrev.modeLabel} · 約{' '}
@@ -325,16 +327,16 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
                   <div
                     data-testid={`stop-card-${idx}`}
                     onClick={() => onFocusStop(stop.poi.id)}
-                    className={`rounded-xl border bg-white p-3.5 shadow-sm transition cursor-pointer ${
+                    className={`surface-card p-4 transition cursor-pointer ${
                       isFocused
-                        ? 'border-blue-500 ring-2 ring-blue-100'
-                        : 'border-slate-200 hover:border-blue-300'
+                        ? 'ring-2 ring-teal-700/80'
+                        : 'hover:ring-1 hover:ring-zinc-300'
                     }`}
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-3.5">
                       {/* 編號與上下微調 */}
-                      <div className="flex flex-col items-center gap-1 shrink-0">
-                        <div className="w-7 h-7 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center tabular-nums">
+                      <div className="flex flex-col items-center gap-1.5 shrink-0">
+                        <div className="w-7 h-7 rounded-full bg-zinc-900 text-white text-xs font-bold flex items-center justify-center tabular-nums shadow-xs">
                           {idx + 1}
                         </div>
                         <div
@@ -346,7 +348,7 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
                             disabled={idx === 0}
                             onClick={() => onMoveStop(idx, -1)}
                             title="往前移動"
-                            className="p-0.5 rounded border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-300 disabled:opacity-30"
+                            className="p-0.5 rounded-md bg-[#f6f5f0] text-zinc-500 hover:text-zinc-900 disabled:opacity-30 cursor-pointer"
                           >
                             <ArrowUp className="w-3 h-3" />
                           </button>
@@ -355,218 +357,209 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
                             disabled={idx === plan.stops.length - 1}
                             onClick={() => onMoveStop(idx, 1)}
                             title="往後移動"
-                            className="p-0.5 rounded border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-300 disabled:opacity-30"
+                            className="p-0.5 rounded-md bg-[#f6f5f0] text-zinc-500 hover:text-zinc-900 disabled:opacity-30 cursor-pointer"
                           >
                             <ArrowDown className="w-3 h-3" />
                           </button>
                         </div>
                       </div>
 
-                      <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex-1 min-w-0 space-y-2">
                         {/* 時間與標題 */}
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-bold text-blue-700 tabular-nums">
-                              {formatMinutes(stop.arrivalMinutes)} –{' '}
-                              {formatMinutes(stop.departureMinutes)}
-                            </span>
-                            <span className="text-sm font-bold text-slate-900">
-                              {stop.poi.name}
-                            </span>
-                            {typeof stop.poi.rating === 'number' && (
-                              <span
-                                data-testid={`rating-badge-${idx}`}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold tabular-nums"
-                              >
-                                ★ {stop.poi.rating.toFixed(1)}
-                                {typeof stop.poi.reviewCount === 'number' &&
-                                  ` (${stop.poi.reviewCount.toLocaleString()} 則評論)`}
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-bold text-teal-700 tabular-nums">
+                                {formatMinutes(stop.arrivalMinutes)} –{' '}
+                                {formatMinutes(stop.departureMinutes)}
                               </span>
-                            )}
-                            {typeof stop.poi.rating === 'number' &&
-                              stop.poi.rating >= 4.4 &&
-                              (stop.poi.reviewCount ?? 0) >= 1000 && (
-                                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-semibold">
-                                  🔥 高口碑
+                              <span className="text-[15px] font-bold tracking-tight text-zinc-900">
+                                {stop.poi.name}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {typeof stop.poi.rating === 'number' && (
+                                <span
+                                  data-testid={`rating-badge-${idx}`}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 text-[10px] font-semibold tabular-nums"
+                                >
+                                  ★ {stop.poi.rating.toFixed(1)}
+                                  {typeof stop.poi.reviewCount === 'number' &&
+                                    ` (${stop.poi.reviewCount.toLocaleString()})`}
                                 </span>
                               )}
-                            {stop.isMealSlot && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 text-[10px] font-semibold">
-                                <Utensils className="w-2.5 h-2.5" />
-                                用餐時段
+                              {stop.isMealSlot && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-50 text-orange-800 text-[10px] font-semibold">
+                                  <Utensils className="w-2.5 h-2.5" />
+                                  用餐時段
+                                </span>
+                              )}
+                              {stop.activeRainyPlanB && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 text-[10px] font-semibold">
+                                  雨天備案
+                                </span>
+                              )}
+                              <span className="px-2 py-0.5 rounded-full bg-[#f1efe9] text-zinc-600 text-[10px] font-medium">
+                                {catMeta.label}
                               </span>
-                            )}
-                            {stop.activeRainyPlanB && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 text-[10px] font-semibold">
-                                ☔ 雨天備案
-                              </span>
-                            )}
+                            </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5 text-xs">
-                            <span
-                              className={`px-2 py-0.5 rounded border text-[11px] font-medium ${catMeta.bgClass}`}
-                            >
-                              {catMeta.label}
-                            </span>
-                            <span className="font-semibold text-slate-700 tabular-nums">
-                              {stop.poi.avgCostNtd > 0
-                                ? `NT$ ${stop.poi.avgCostNtd}`
-                                : '免費'}
-                            </span>
-                          </div>
+                          <span className="text-xs font-semibold text-zinc-700 tabular-nums shrink-0">
+                            {stop.poi.avgCostNtd > 0
+                              ? `NT$ ${stop.poi.avgCostNtd}`
+                              : '免費'}
+                          </span>
                         </div>
 
                         {/* 亮點說明 */}
-                        <p className="text-xs text-slate-600 leading-relaxed">
+                        <p className="text-xs text-zinc-600 leading-relaxed">
                           {stop.poi.highlight}
                         </p>
 
-                      {/* 底部互動列 */}
-                      <div
-                        className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-[11px]"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="flex items-center gap-2 text-slate-500 flex-wrap">
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3 h-3" />
-                            {stop.poi.district}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            · 停留
-                            <button
-                              type="button"
-                              data-testid={`stay-minus-${idx}`}
-                              disabled={stop.stayMinutes <= 15}
-                              onClick={() => onAdjustStay(stop.poi.id, -15)}
-                              className="w-4 h-4 rounded border border-slate-200 hover:border-blue-400 text-slate-600 disabled:opacity-30 inline-flex items-center justify-center font-bold"
-                            >
-                              -
-                            </button>
-                            <span
-                              data-testid={`stay-mins-${idx}`}
-                              className="font-semibold text-slate-700 tabular-nums"
-                            >
-                              {stop.stayMinutes}
+                        {/* 底部互動列 */}
+                        <div
+                          className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100 text-[11px]"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center gap-2 text-zinc-500 flex-wrap">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="w-3 h-3" />
+                              {stop.poi.district}
                             </span>
-                            <button
-                              type="button"
-                              data-testid={`stay-plus-${idx}`}
-                              disabled={stop.stayMinutes >= 240}
-                              onClick={() => onAdjustStay(stop.poi.id, 15)}
-                              className="w-4 h-4 rounded border border-slate-200 hover:border-blue-400 text-slate-600 disabled:opacity-30 inline-flex items-center justify-center font-bold"
-                            >
-                              +
-                            </button>
-                            分
-                          </span>
-                          <span>· {stop.poi.isIndoor ? '室內' : '戶外'}</span>
-                        </div>
+                            <span className="inline-flex items-center gap-1">
+                              · 停留
+                              <button
+                                type="button"
+                                data-testid={`stay-minus-${idx}`}
+                                disabled={stop.stayMinutes <= 15}
+                                onClick={() => onAdjustStay(stop.poi.id, -15)}
+                                className="w-4 h-4 rounded bg-[#f1efe9] hover:bg-zinc-200 text-zinc-700 disabled:opacity-30 inline-flex items-center justify-center font-bold cursor-pointer"
+                              >
+                                -
+                              </button>
+                              <span
+                                data-testid={`stay-mins-${idx}`}
+                                className="font-semibold text-zinc-800 tabular-nums"
+                              >
+                                {stop.stayMinutes}
+                              </span>
+                              <button
+                                type="button"
+                                data-testid={`stay-plus-${idx}`}
+                                disabled={stop.stayMinutes >= 240}
+                                onClick={() => onAdjustStay(stop.poi.id, 15)}
+                                className="w-4 h-4 rounded bg-[#f1efe9] hover:bg-zinc-200 text-zinc-700 disabled:opacity-30 inline-flex items-center justify-center font-bold cursor-pointer"
+                              >
+                                +
+                              </button>
+                              分
+                            </span>
+                            <span>· {stop.poi.isIndoor ? '室內' : '戶外'}</span>
+                          </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <a
-                            data-testid={`gmaps-review-${idx}`}
-                            href={googleReviewUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2 py-1 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center gap-1 transition"
-                          >
-                            <ExternalLink className="w-3 h-3" />
-                            📍 Google 評論/地圖
-                          </a>
-
-                          {config.transportMode === 'drive' && (
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <a
-                              data-testid={`parking-btn-${idx}`}
-                              href={`https://www.google.com/maps/search/停車場/@${stop.poi.lat},${stop.poi.lng},16z`}
+                              data-testid={`gmaps-review-${idx}`}
+                              href={googleReviewUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="px-2 py-1 rounded-md border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 flex items-center gap-1 font-medium transition"
+                              className="px-2.5 py-1 rounded-lg bg-[#f6f5f0] text-zinc-700 hover:bg-zinc-200/70 flex items-center gap-1 transition"
                             >
-                              🅿️ 找停車場
+                              <ExternalLink className="w-3 h-3" />
+                              地圖評論
                             </a>
-                          )}
 
-                          {showRainyBtn && (backupPoi || stop.activeRainyPlanB) && (
+                            {config.transportMode === 'drive' && (
+                              <a
+                                data-testid={`parking-btn-${idx}`}
+                                href={`https://www.google.com/maps/search/停車場/@${stop.poi.lat},${stop.poi.lng},16z`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-100 flex items-center gap-1 font-medium transition"
+                              >
+                                找停車場
+                              </a>
+                            )}
+
+                            {showRainyBtn && (backupPoi || stop.activeRainyPlanB) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onToggleRainyPlanB(
+                                    stop.originalOutdoorPoi ?? stop.poi
+                                  )
+                                }
+                                className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition cursor-pointer ${
+                                  stop.activeRainyPlanB
+                                    ? 'bg-sky-100 text-sky-900 font-medium'
+                                    : 'bg-[#f6f5f0] text-zinc-600 hover:bg-sky-50 hover:text-sky-800'
+                                }`}
+                              >
+                                <CloudRain className="w-3 h-3" />
+                                {stop.activeRainyPlanB ? '切回原點' : '雨天備案'}
+                              </button>
+                            )}
+
                             <button
                               type="button"
-                              onClick={() =>
-                                onToggleRainyPlanB(
-                                  stop.originalOutdoorPoi ?? stop.poi
-                                )
-                              }
-                              className={`px-2 py-1 rounded-md border flex items-center gap-1 transition ${
-                                stop.activeRainyPlanB
-                                  ? 'border-sky-400 bg-sky-50 text-sky-700 font-medium'
-                                  : 'border-slate-200 text-slate-600 hover:bg-sky-50 hover:text-sky-700'
+                              onClick={() => onToggleLock(stop.poi.id)}
+                              className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition cursor-pointer ${
+                                stop.isLocked
+                                  ? 'bg-zinc-900 text-white font-medium'
+                                  : 'bg-[#f6f5f0] text-zinc-600 hover:bg-zinc-200/70'
                               }`}
                             >
-                              <CloudRain className="w-3 h-3" />
-                              {stop.activeRainyPlanB
-                                ? '切回原景點'
-                                : '☔ 切換雨天室內備案'}
+                              <Pin className="w-3 h-3" />
+                              {stop.isLocked ? '已鎖定' : '鎖定'}
                             </button>
-                          )}
 
-                          <button
-                            type="button"
-                            onClick={() => onToggleLock(stop.poi.id)}
-                            className={`px-2 py-1 rounded-md border flex items-center gap-1 transition ${
-                              stop.isLocked
-                                ? 'border-blue-500 bg-blue-50 text-blue-700 font-medium'
-                                : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                            }`}
-                          >
-                            <Pin className="w-3 h-3" />
-                            {stop.isLocked ? '已鎖定' : '鎖定'}
-                          </button>
-
-                          <button
-                            type="button"
-                            data-testid={`reroll-btn-${idx}`}
-                            onClick={() => onRerollStop(idx)}
-                            className="px-2 py-1 rounded-md border border-slate-200 text-slate-700 hover:border-blue-400 hover:text-blue-700 flex items-center gap-1 transition"
-                          >
-                            <RefreshCw className="w-3 h-3" />
-                            換一個
-                          </button>
+                            <button
+                              type="button"
+                              data-testid={`reroll-btn-${idx}`}
+                              onClick={() => onRerollStop(idx)}
+                              className="px-2.5 py-1 rounded-lg bg-[#f6f5f0] text-zinc-700 hover:bg-zinc-200/70 flex items-center gap-1 transition cursor-pointer"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              換一個
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
+                </React.Fragment>
+              );
+            })}
+            {plan.returnLeg && plan.stops.length > 0 && (
+              <div
+                data-testid="return-leg"
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-xs ${
+                  plan.returnArrivalMinutes !== undefined &&
+                  plan.returnArrivalMinutes > config.endMinutes + 15
+                    ? 'bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-600/25'
+                    : 'bg-white/90 text-zinc-700 ring-1 ring-inset ring-zinc-200/80'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Navigation className="w-3.5 h-3.5 shrink-0 text-teal-700" />
+                  <span className="font-medium tabular-nums">
+                    第 {plan.stops.length} 站 → 返回出發點 ·{' '}
+                    {plan.returnLeg.modeLabel} {plan.returnLeg.distanceKm} km · 約{' '}
+                    {plan.returnLeg.durationMinutes} 分鐘 ·{' '}
+                    {plan.returnLeg.costLabel}
+                  </span>
                 </div>
-              </React.Fragment>
-            );
-          })}
-          {plan.returnLeg && plan.stops.length > 0 && (
-            <div
-              data-testid="return-leg"
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
-                plan.returnArrivalMinutes !== undefined &&
-                plan.returnArrivalMinutes > config.endMinutes + 15
-                  ? 'border-amber-300 bg-amber-50 text-amber-900'
-                  : 'border-slate-200 bg-slate-100 text-slate-700'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Navigation className="w-3.5 h-3.5 shrink-0 text-slate-600" />
-                <span className="font-medium tabular-nums">
-                  第 {plan.stops.length} 站 → 返回出發點（回程移動：
-                  {plan.returnLeg.modeLabel} · {plan.returnLeg.distanceKm} km · 約{' '}
-                  {plan.returnLeg.durationMinutes} 分鐘 ·{' '}
-                  {plan.returnLeg.costLabel}）
-                </span>
+                {plan.returnArrivalMinutes !== undefined && (
+                  <span
+                    data-testid="return-arrival-time"
+                    className="font-bold tabular-nums px-2.5 py-1 rounded-full bg-zinc-900 text-white"
+                  >
+                    預計返抵時間：{formatMinutes(plan.returnArrivalMinutes)}
+                  </span>
+                )}
               </div>
-              {plan.returnArrivalMinutes !== undefined && (
-                <span
-                  data-testid="return-arrival-time"
-                  className="font-bold tabular-nums px-2 py-0.5 rounded bg-white/80 border border-slate-200 text-slate-900"
-                >
-                  預計返抵時間：{formatMinutes(plan.returnArrivalMinutes)}
-                </span>
-              )}
-            </div>
-          )}
+            )}
           </>
         )}
       </div>

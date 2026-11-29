@@ -601,10 +601,10 @@ export function generateDayPlan(allPois: POI[], config: PlannerConfig): DayPlan 
   const totalHours = Math.max(1, (config.endMinutes - config.startMinutes) / 60);
   const maxStops =
     config.pace === 'relaxed'
-      ? Math.min(6, Math.max(3, Math.floor(totalHours / 2.2)))
+      ? Math.min(10, Math.max(3, Math.floor(totalHours / 1.8)))
       : config.pace === 'packed'
-        ? Math.min(8, Math.max(4, Math.floor(totalHours / 1.4)))
-        : Math.min(7, Math.max(4, Math.floor(totalHours / 1.7)));
+        ? Math.min(14, Math.max(4, Math.floor(totalHours / 1.1)))
+        : Math.min(12, Math.max(4, Math.floor(totalHours / 1.4)));
 
   let curTime =
     config.startMinutes + (initialOutbound ? initialOutbound.durationMinutes : 0);
@@ -621,7 +621,7 @@ export function generateDayPlan(allPois: POI[], config: PlannerConfig): DayPlan 
   }
 
   let safety = 0;
-  while (chosen.length < maxStops && safety++ < 30) {
+  while (chosen.length < maxStops && safety++ < 40) {
     const lastPoi = chosen[chosen.length - 1];
     const inLunchWindow = !lunchAssigned && curTime >= 680 && curTime <= 810; // 11:20 - 13:30
     const inDinnerWindow = !dinnerAssigned && curTime >= 1040 && curTime <= 1170; // 17:20 - 19:30
@@ -631,20 +631,42 @@ export function generateDayPlan(allPois: POI[], config: PlannerConfig): DayPlan 
     // - Only pick from food dining pool during lunch/dinner windows (max 2 meals total)
     // - Never pick back-to-back food
     const prevWasFood = lastPoi?.categories.includes('food') ?? false;
-    const useFoodPool = needMeal && !prevWasFood && zoneDining.length > 0;
+    const useFoodPool = needMeal && !prevWasFood && diningPoolAll.length > 0;
 
-    const rawPool = useFoodPool
+    const filterUnused = (pool: POI[]) =>
+      pool.filter((p) => {
+        if (usedIds.has(p.id)) return false;
+        // Breakfast filter: only allowed before 11:00 (660)
+        if (isBreakfastPlace(p) && curTime >= 660) return false;
+        return true;
+      });
+
+    // Progressive zone expansion: start with intra-zone cluster, expand to full pool if exhausted
+    const primaryPool = useFoodPool
       ? zoneDining.filter((p) => p.categories.includes('food'))
       : zoneAttractions.length > 0
         ? zoneAttractions
         : eligible.filter((p) => !p.categories.includes('food'));
 
-    const candidates = rawPool.filter((p) => {
-      if (usedIds.has(p.id)) return false;
-      // Breakfast filter: only allowed before 11:00 (660)
-      if (isBreakfastPlace(p) && curTime >= 660) return false;
-      return true;
-    });
+    const fallbackPool = useFoodPool
+      ? diningPoolAll.filter((p) => p.categories.includes('food'))
+      : attractionPoolAll.length > 0
+        ? attractionPoolAll
+        : eligible;
+
+    const lastReturnEst =
+      isRadiusMode && lastPoi
+        ? estimateTransitLeg(lastPoi, anchor, config.transportMode).durationMinutes
+        : 0;
+    const remainingBeforeTargetReturn = config.endMinutes - (curTime + lastReturnEst);
+    const shouldExpandBeyondZone =
+      remainingBeforeTargetReturn >= 240 ||
+      (config.endMinutes >= 1260 && remainingBeforeTargetReturn >= 120);
+
+    let candidates = filterUnused(primaryPool);
+    if (candidates.length === 0 && shouldExpandBeyondZone) {
+      candidates = filterUnused(fallbackPool);
+    }
 
     if (candidates.length === 0) {
       if (needMeal) {
@@ -656,43 +678,64 @@ export function generateDayPlan(allPois: POI[], config: PlannerConfig): DayPlan 
       break;
     }
 
-    const scored = candidates
-      .map((cand) => {
-        const dist = lastPoi
-          ? calcStraightDistanceKm(lastPoi, cand)
-          : calcStraightDistanceKm(anchor, cand);
-        const transit = lastPoi
-          ? estimateTransitLeg(lastPoi, cand, config.transportMode)
-          : { durationMinutes: 0, estimatedCostNtd: 0 };
-        const arrival = curTime + transit.durationMinutes;
-        const stay = getStayMinutes(cand, config.pace);
-        const departure = arrival + stay;
+    const scoreCandidate = (cand: POI) => {
+      const dist = lastPoi
+        ? calcStraightDistanceKm(lastPoi, cand)
+        : calcStraightDistanceKm(anchor, cand);
+      const transit = lastPoi
+        ? estimateTransitLeg(lastPoi, cand, config.transportMode)
+        : { durationMinutes: 0, estimatedCostNtd: 0 };
+      const arrival = curTime + transit.durationMinutes;
+      const stay = getStayMinutes(cand, config.pace);
+      const departure = arrival + stay;
 
-        const isOpen = arrival >= cand.openMinutes && departure <= cand.closeMinutes;
-        const returnTransit = isRadiusMode
-          ? estimateTransitLeg(cand, anchor, config.transportMode)
-          : { durationMinutes: 0 };
-        const fitsTime =
-          departure + returnTransit.durationMinutes <= config.endMinutes + 15;
+      const isOpen = arrival >= cand.openMinutes && departure <= cand.closeMinutes;
+      const returnTransit = isRadiusMode
+        ? estimateTransitLeg(cand, anchor, config.transportMode)
+        : { durationMinutes: 0 };
+      const fitsTime =
+        departure + returnTransit.durationMinutes <= config.endMinutes + 15;
 
-        // Reputation-weighted score: rating * log10(reviewCount + 10)
-        const rep = calcReputationScore(cand);
-        let score = dist * 1.5 - rep * 1.8;
+      // Reputation-weighted score: rating * log10(reviewCount + 10)
+      const rep = calcReputationScore(cand);
+      let score = dist * 1.5 - rep * 1.8;
 
-        if (!isOpen) score += 200;
-        if (!fitsTime) score += 300;
-        if (isChainFastFood(cand)) score += 40; // Downweight chain fast food
+      if (!isOpen) score += 200;
+      if (!fitsTime) score += 300;
+      if (isChainFastFood(cand)) score += 40; // Downweight chain fast food
 
-        if (config.budgetTendency === 'saver') {
-          score += cand.avgCostNtd / 50;
-        } else if (config.budgetTendency === 'foodie' && cand.categories.includes('food')) {
-          score -= 5;
-        }
+      if (config.budgetTendency === 'saver') {
+        score += cand.avgCostNtd / 50;
+      } else if (config.budgetTendency === 'foodie' && cand.categories.includes('food')) {
+        score -= 5;
+      }
 
-        return { cand, score, arrival, departure, isOpen, fitsTime };
-      })
+      return { cand, score, arrival, departure, isOpen, fitsTime };
+    };
+
+    let evaluated = candidates.map(scoreCandidate);
+    let scored = evaluated
       .filter((x) => x.fitsTime && x.isOpen)
       .sort((a, b) => a.score - b.score);
+
+    // If intra-zone had no open/fitting stops and we still have >= 4h left, expand to full pool
+    if (scored.length === 0 && shouldExpandBeyondZone) {
+      const expanded = filterUnused(fallbackPool);
+      if (expanded.length > 0) {
+        evaluated = expanded.map(scoreCandidate);
+        scored = evaluated
+          .filter((x) => x.fitsTime && x.isOpen)
+          .sort((a, b) => a.score - b.score);
+      }
+    }
+
+    // Evening / late-return relaxation: if still > 120 mins left before target return time,
+    // allow fitting stops so the trip doesn't end hours early
+    if (scored.length === 0 && remainingBeforeTargetReturn > 120) {
+      scored = evaluated
+        .filter((x) => x.fitsTime)
+        .sort((a, b) => a.score - b.score);
+    }
 
     if (scored.length === 0) {
       if (needMeal) {
