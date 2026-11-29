@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { KeyRound, Map as MapIcon, X } from 'lucide-react';
+import { BookOpen, KeyRound, Map as MapIcon, X } from 'lucide-react';
 import { FilterSidebar } from './components/FilterSidebar';
 import {
   ItineraryTimeline,
   type SavedPlanSlot,
 } from './components/ItineraryTimeline';
 import { MapWorkspace } from './components/MapWorkspace';
+import { UserGuideModal } from './components/UserGuideModal';
 import { POIS } from './data/pois';
 import { decodeTripFromHash } from './engine/export';
 import {
@@ -74,6 +75,8 @@ export function App() {
   const [mobileTarget, setMobileTarget] = useState<'map' | 'itinerary'>('map');
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationKey, setGenerationKey] = useState(0);
+  const [isPinningOrigin, setIsPinningOrigin] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
 
   const [gmapsKey, setGmapsKey] = useState(() => getSavedGoogleMapsApiKey());
   const [showKeyModal, setShowKeyModal] = useState(false);
@@ -469,6 +472,16 @@ export function App() {
             </span>
             <button
               type="button"
+              data-testid="open-guide-btn"
+              onClick={() => setShowGuideModal(true)}
+              className="px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 bg-white/[0.07] text-zinc-200 hover:bg-white/[0.12] transition cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-teal-400" />
+              <span className="hidden sm:inline">使用說明</span>
+              <span className="sm:hidden">說明</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowKeyModal((v) => !v)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
                 gmapsKey
@@ -509,6 +522,16 @@ export function App() {
             </button>
             <button
               type="button"
+              onClick={() => {
+                setShowKeyModal(false);
+                setShowGuideModal(true);
+              }}
+              className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] text-teal-300 hover:bg-white/[0.1] font-medium transition cursor-pointer"
+            >
+              如何取得金鑰？
+            </button>
+            <button
+              type="button"
               onClick={() => setShowKeyModal(false)}
               className="p-1.5 text-zinc-400 hover:text-zinc-100 cursor-pointer"
             >
@@ -529,11 +552,23 @@ export function App() {
             searchResults={searchResults}
             isFetchingMap={isFetchingMap}
             isGenerating={isGenerating}
+            isPinningOrigin={isPinningOrigin}
             mapDbStatus={mapDbStatus}
             onSearchQueryChange={setSearchQuery}
             onSearchSubmit={(kw) => handleFetchLiveMapDb(kw)}
             onFocusPoi={(id) => setFocusedPoiId(id)}
             onToggleLock={handleToggleLock}
+            onTogglePinOrigin={() => {
+              setIsPinningOrigin((prev) => {
+                const next = !prev;
+                if (next) {
+                  document
+                    .getElementById('map-section')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+                return next;
+              });
+            }}
             onCityPreset={handleCityPreset}
             onChange={setConfig}
             onTransportChange={handleTransportChange}
@@ -549,6 +584,8 @@ export function App() {
             plan={plan}
             focusedPoiId={focusedPoiId}
             flyTrigger={flyTrigger}
+            isPinningOrigin={isPinningOrigin}
+            onPinOriginDone={() => setIsPinningOrigin(false)}
             onUpdateConfig={setConfig}
             onSelectPoi={(id) => setFocusedPoiId(id)}
             onToggleLock={handleToggleLock}
@@ -572,6 +609,13 @@ export function App() {
           />
         </div>
       </main>
+
+      {/* 使用說明書與 Google Maps API 教學彈窗 */}
+      <UserGuideModal
+        isOpen={showGuideModal}
+        onClose={() => setShowGuideModal(false)}
+        onOpenApiModal={() => setShowKeyModal(true)}
+      />
 
       {/* Toast 提示 */}
       {toastMsg && (

@@ -8,6 +8,7 @@ import {
   DollarSign,
   Footprints,
   Loader2,
+  MapPin,
   Pin,
   Search,
   Sparkles,
@@ -37,11 +38,13 @@ interface FilterSidebarProps {
   searchResults: POI[];
   isFetchingMap: boolean;
   isGenerating?: boolean;
+  isPinningOrigin?: boolean;
   mapDbStatus: string | null;
   onSearchQueryChange: (q: string) => void;
   onSearchSubmit: (keyword?: string) => void;
   onFocusPoi: (poiId: string) => void;
   onToggleLock: (poiId: string) => void;
+  onTogglePinOrigin?: () => void;
   onCityPreset: (hub: TaiwanCityHub) => void;
   onChange: (updater: (prev: PlannerConfig) => PlannerConfig) => void;
   onTransportChange: (mode: TransportMode) => void;
@@ -77,11 +80,13 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   searchResults,
   isFetchingMap,
   isGenerating = false,
+  isPinningOrigin = false,
   mapDbStatus,
   onSearchQueryChange,
   onSearchSubmit,
   onFocusPoi,
   onToggleLock,
+  onTogglePinOrigin,
   onCityPreset,
   onChange,
   onTransportChange,
@@ -162,6 +167,25 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             })}
           </div>
         </div>
+
+        {/* 01 欄位內直接釘選地圖起始點 */}
+        {onTogglePinOrigin && (
+          <button
+            type="button"
+            data-testid="pin-origin-btn"
+            onClick={onTogglePinOrigin}
+            className={`w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              isPinningOrigin
+                ? 'bg-red-500 text-white shadow-sm ring-2 ring-red-400/40'
+                : 'bg-[#22262e] text-zinc-100 hover:bg-[#2b303a] ring-1 ring-inset ring-white/10'
+            }`}
+          >
+            <MapPin className="w-3.5 h-3.5 text-red-400 shrink-0" />
+            {isPinningOrigin
+              ? '請點擊地圖釘選起始點（點此取消）'
+              : '在地圖上釘選起始點'}
+          </button>
+        )}
 
         {/* 雙模式切換 */}
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#111316] text-xs">

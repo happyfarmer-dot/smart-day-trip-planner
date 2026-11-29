@@ -3,7 +3,6 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet-draw';
 import 'leaflet-draw/dist/leaflet.draw.css';
-import { MapPin } from 'lucide-react';
 import {
   Circle,
   MapContainer,
@@ -24,6 +23,8 @@ interface MapWorkspaceProps {
   plan: DayPlan;
   focusedPoiId: string | null;
   flyTrigger: number;
+  isPinningOrigin?: boolean;
+  onPinOriginDone?: () => void;
   onUpdateConfig: (updater: (prev: PlannerConfig) => PlannerConfig) => void;
   onSelectPoi: (poiId: string) => void;
   onToggleLock?: (poiId: string) => void;
@@ -256,11 +257,12 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
   plan,
   focusedPoiId,
   flyTrigger,
+  isPinningOrigin = false,
+  onPinOriginDone,
   onUpdateConfig,
   onSelectPoi,
   onToggleLock,
 }) => {
-  const [isPinningOrigin, setIsPinningOrigin] = useState(false);
   const [pinNotice, setPinNotice] = useState<string | null>(null);
 
   const handlePinOrigin = (lat: number, lng: number) => {
@@ -279,7 +281,7 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
               intraZoneDistanceKm: 10,
             },
     }));
-    setIsPinningOrigin(false);
+    onPinOriginDone?.();
     setPinNotice(`已釘選起始點 (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
     setTimeout(() => setPinNotice(null), 2600);
   };
@@ -317,19 +319,6 @@ export const MapWorkspace: React.FC<MapWorkspaceProps> = ({
               OSRM 真實路網
             </span>
           )}
-          <button
-            type="button"
-            data-testid="pin-origin-btn"
-            onClick={() => setIsPinningOrigin((v) => !v)}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer ${
-              isPinningOrigin
-                ? 'bg-red-500 text-white shadow-xs ring-2 ring-red-400/40'
-                : 'bg-[#22262e] text-zinc-200 hover:bg-[#2b303a] ring-1 ring-inset ring-white/10'
-            }`}
-          >
-            <MapPin className="w-3 h-3" />
-            {isPinningOrigin ? '點擊地圖釘選中（取消）' : '釘選起始點'}
-          </button>
         </div>
 
         {/* 極簡圖例 */}
