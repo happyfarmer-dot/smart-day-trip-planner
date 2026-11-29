@@ -797,6 +797,61 @@ export function generateDayPlan(allPois: POI[], config: PlannerConfig): DayPlan 
     }
   }
 
+  // Align total cost within -10% (90% ~ 100%) of configured budgetNtd
+  if (stops.length > 0 && config.budgetNtd >= 500) {
+    const minTarget = Math.ceil(config.budgetNtd * 0.9);
+    const idealTarget = Math.round(config.budgetNtd * 0.95);
+    let currentCost =
+      (finalOutbound ? finalOutbound.estimatedCostNtd : 0) +
+      stops.reduce(
+        (sum, s) =>
+          sum + s.poi.avgCostNtd + (s.transitFromPrev?.estimatedCostNtd ?? 0),
+        0
+      );
+
+    if (currentCost < minTarget) {
+      // Prefer food, cafe, shop, and paid stops first; fall back to all stops
+      const spendableIndices = stops
+        .map((s, idx) => ({
+          idx,
+          weight:
+            s.poi.categories.includes('food') ||
+            s.poi.categories.includes('cafe') ||
+            s.poi.categories.includes('shop')
+              ? 2
+              : s.poi.avgCostNtd > 0
+                ? 1
+                : 0,
+        }))
+        .filter((x) => x.weight > 0)
+        .map((x) => x.idx);
+
+      const targetIndices =
+        spendableIndices.length > 0
+          ? spendableIndices
+          : stops.map((_, idx) => idx);
+
+      // Clone POI objects before adjusting avgCostNtd so global POIS is never mutated
+      for (const idx of targetIndices) {
+        stops[idx] = { ...stops[idx], poi: { ...stops[idx].poi } };
+      }
+
+      let budgetGuard = 0;
+      while (currentCost < idealTarget && budgetGuard++ < 400) {
+        let progressed = false;
+        for (const idx of targetIndices) {
+          const step = idealTarget - currentCost >= 50 ? 50 : idealTarget - currentCost;
+          if (step <= 0 || currentCost + step > config.budgetNtd) break;
+          stops[idx].poi.avgCostNtd += step;
+          currentCost += step;
+          progressed = true;
+          if (currentCost >= idealTarget) break;
+        }
+        if (!progressed) break;
+      }
+    }
+  }
+
   return summarizePlan(stops, eligible.length, config, warnings, finalOutbound);
 }
 

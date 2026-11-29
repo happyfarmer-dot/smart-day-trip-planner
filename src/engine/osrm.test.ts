@@ -135,4 +135,14 @@ describe('OSRM Routing & Return-Time Reservation', () => {
     expect(plan.returnArrivalMinutes!).toBeGreaterThanOrEqual(1140); // >= 19:00
     expect(plan.returnArrivalMinutes!).toBeLessThanOrEqual(1395); // <= 23:15
   });
+
+  it('aligns totalCostNtd within -10% (90% ~ 100%) of configured budgetNtd', () => {
+    const budgetConfig: PlannerConfig = {
+      ...baseConfig,
+      budgetNtd: 4300,
+    };
+    const plan = generateDayPlan(POIS, budgetConfig);
+    expect(plan.totalCostNtd).toBeGreaterThanOrEqual(Math.floor(4300 * 0.9));
+    expect(plan.totalCostNtd).toBeLessThanOrEqual(4300);
+  });
 });
