@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { POIS } from '../data/pois';
 import type { PlannerConfig } from '../types/planner';
 import { buildOsrmUrl, clearOsrmCache, enrichPlanWithOsrm } from './osrm';
+import {
+  buildGoogleCalendarStopUrl,
+  buildGoogleCalendarTripUrl,
+  buildItineraryCsv,
+} from './export';
 import { generateDayPlan } from './scheduler';
 
 const baseConfig: PlannerConfig = {
@@ -144,5 +149,19 @@ describe('OSRM Routing & Return-Time Reservation', () => {
     const plan = generateDayPlan(POIS, budgetConfig);
     expect(plan.totalCostNtd).toBeGreaterThanOrEqual(Math.floor(4300 * 0.9));
     expect(plan.totalCostNtd).toBeLessThanOrEqual(4300);
+  });
+
+  it('builds Google Calendar URLs (trip & stop) and UTF-8 CSV for Google Sheets', () => {
+    const plan = generateDayPlan(POIS, baseConfig);
+    const tripCalUrl = buildGoogleCalendarTripUrl(plan, baseConfig);
+    const stopCalUrl = buildGoogleCalendarStopUrl(plan.stops[0], baseConfig);
+    const csv = buildItineraryCsv(plan, baseConfig);
+
+    expect(tripCalUrl).toContain('https://calendar.google.com/calendar/render?');
+    expect(tripCalUrl).toContain('action=TEMPLATE');
+    expect(stopCalUrl).toContain('https://calendar.google.com/calendar/render?');
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv).toContain('景點名稱');
+    expect(csv).toContain('返回出發點');
   });
 });

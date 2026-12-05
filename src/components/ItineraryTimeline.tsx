@@ -4,10 +4,13 @@ import {
   ArrowDown,
   ArrowUp,
   Calendar,
+  CalendarPlus,
   Check,
   CloudRain,
   Copy,
   ExternalLink,
+  FileSpreadsheet,
+  FileText,
   MapPin,
   Navigation,
   Pin,
@@ -16,8 +19,11 @@ import {
 } from 'lucide-react';
 import { CATEGORY_METAS } from '../data/pois';
 import {
+  buildGoogleCalendarStopUrl,
+  buildGoogleCalendarTripUrl,
   buildGoogleMapsDirUrl,
   buildIcsContent,
+  buildItineraryCsv,
   buildMarkdownItinerary,
   encodeTripToHash,
 } from '../engine/export';
@@ -67,7 +73,9 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [docsCopied, setDocsCopied] = useState(false);
   const gmapsUrl = buildGoogleMapsDirUrl(plan.stops);
+  const gcalTripUrl = buildGoogleCalendarTripUrl(plan, config);
 
   const handleCopyShareLink = async () => {
     const hash = encodeTripToHash(config, plan);
@@ -102,6 +110,29 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
     a.download = `day-trip-plan.ics`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadCsvForSheets = () => {
+    const csv = buildItineraryCsv(plan, config);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `day-trip-plan-sheets.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleOpenGoogleDocs = async () => {
+    const md = buildMarkdownItinerary(plan, config);
+    try {
+      await navigator.clipboard.writeText(md);
+      setDocsCopied(true);
+      setTimeout(() => setDocsCopied(false), 3000);
+    } catch {
+      // Fallback ignored
+    }
+    window.open('https://docs.new', '_blank', 'noopener,noreferrer');
   };
 
   const budgetPct = Math.min(
@@ -200,6 +231,39 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
               <Navigation className="w-3.5 h-3.5" />
               匯出 Google Maps 多點導航
             </a>
+
+            {/* Google Workspace 快捷整合列（Calendar / Sheets / Docs） */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <a
+                data-testid="export-gcal"
+                href={gcalTripUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2 px-3 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 ring-1 ring-inset ring-teal-400/25 text-xs font-medium flex items-center justify-center gap-1.5 transition"
+              >
+                <CalendarPlus className="w-3.5 h-3.5" />
+                加入 Google 日曆
+              </a>
+              <button
+                type="button"
+                data-testid="export-gsheets"
+                onClick={handleDownloadCsvForSheets}
+                className="py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 ring-1 ring-inset ring-emerald-400/25 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                匯出試算表 (.csv)
+              </button>
+              <button
+                type="button"
+                data-testid="export-gdocs"
+                onClick={handleOpenGoogleDocs}
+                className="py-2 px-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 ring-1 ring-inset ring-sky-400/25 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                {docsCopied ? '已複製，請於文件貼上' : '建立 Google 文件'}
+              </button>
+            </div>
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 type="button"
@@ -471,6 +535,17 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
                             >
                               <ExternalLink className="w-3 h-3" />
                               地圖評論
+                            </a>
+
+                            <a
+                              data-testid={`gcal-stop-${idx}`}
+                              href={buildGoogleCalendarStopUrl(stop, config)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2.5 py-1 rounded-lg bg-[#22262e] text-zinc-300 hover:bg-[#2b303a] flex items-center gap-1 transition"
+                            >
+                              <CalendarPlus className="w-3 h-3 text-teal-400" />
+                              加日曆
                             </a>
 
                             {config.transportMode === 'drive' && (

@@ -43,10 +43,13 @@ function writeSpatialCache(cacheKey: string, pois: POI[]): void {
 
 export function getSavedGoogleMapsApiKey(): string {
   try {
-    return localStorage.getItem(GMAPS_KEY_STORAGE) ?? '';
+    const saved = localStorage.getItem(GMAPS_KEY_STORAGE)?.trim();
+    if (saved) return saved;
   } catch {
-    return '';
+    // ignore storage errors
   }
+  const envKey = (import.meta.env?.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim();
+  return envKey ?? '';
 }
 
 export function saveGoogleMapsApiKey(key: string): void {
