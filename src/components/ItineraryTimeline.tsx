@@ -15,6 +15,7 @@ import {
   Navigation,
   Pin,
   RefreshCw,
+  Trash2,
   Utensils,
 } from 'lucide-react';
 import { CATEGORY_METAS } from '../data/pois';
@@ -26,6 +27,8 @@ import {
   buildItineraryCsv,
   buildMarkdownItinerary,
   encodeTripToHash,
+  isGoogleMapsWaypointsTruncated,
+  type PoiSnapshot,
 } from '../engine/export';
 import { formatMinutes } from '../engine/scheduler';
 import type { DayPlan, PlannerConfig, POI } from '../types/planner';
@@ -36,6 +39,7 @@ export interface SavedPlanSlot {
   savedAt: string;
   config: PlannerConfig;
   stopIds: string[];
+  stopSnapshots?: PoiSnapshot[];
 }
 
 interface ItineraryTimelineProps {
@@ -48,6 +52,7 @@ interface ItineraryTimelineProps {
   onFocusStop: (poiId: string) => void;
   onToggleLock: (poiId: string) => void;
   onRerollStop: (index: number) => void;
+  onRemoveStop: (index: number) => void;
   onMoveStop: (index: number, direction: -1 | 1) => void;
   onAdjustStay: (poiId: string, deltaMinutes: number) => void;
   onToggleRainyPlanB: (originalPoi: POI) => void;
@@ -65,6 +70,7 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
   onFocusStop,
   onToggleLock,
   onRerollStop,
+  onRemoveStop,
   onMoveStop,
   onAdjustStay,
   onToggleRainyPlanB,
@@ -74,7 +80,8 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
   const [copied, setCopied] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [docsCopied, setDocsCopied] = useState(false);
-  const gmapsUrl = buildGoogleMapsDirUrl(plan.stops);
+  const gmapsUrl = buildGoogleMapsDirUrl(plan.stops, config);
+  const gmapsTruncated = isGoogleMapsWaypointsTruncated(plan.stops, config);
   const gcalTripUrl = buildGoogleCalendarTripUrl(plan, config);
 
   const handleCopyShareLink = async () => {
@@ -102,7 +109,7 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
   };
 
   const handleDownloadIcs = () => {
-    const ics = buildIcsContent(plan);
+    const ics = buildIcsContent(plan, config);
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -174,7 +181,7 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
             <div
               data-testid="total-cost"
               className={`text-lg font-bold tracking-tight tabular-nums ${
-                plan.isOverBudget ? 'text-orange-700' : 'text-zinc-100'
+                plan.isOverBudget ? 'text-rose-400' : 'text-zinc-100'
               }`}
             >
               NT$ {plan.totalCostNtd.toLocaleString()}
@@ -185,7 +192,7 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
             </div>
             <div
               data-testid="budget-breakdown"
-              className="text-[11px] text-zinc-500 tabular-nums"
+              className="text-[11px] text-zinc-400 tabular-nums"
             >
               門票 {plan.totalTicketAndActivityCost} · 餐飲 {plan.totalFoodCost} ·
               購物 {plan.totalShopCost} · 交通 {plan.totalTransitCost}
@@ -197,7 +204,7 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
         <div className="w-full h-1.5 rounded-full bg-[#22262e] overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-300 ${
-              plan.isOverBudget ? 'bg-orange-600' : 'bg-teal-500'
+              plan.isOverBudget ? 'bg-rose-500' : 'bg-teal-500'
             }`}
             style={{ width: `${budgetPct}%` }}
           />
@@ -231,6 +238,11 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
               <Navigation className="w-3.5 h-3.5" />
               匯出 Google Maps 多點導航
             </a>
+            {gmapsTruncated && (
+              <p className="text-[11px] text-amber-300/90 text-center">
+                提示：Google Maps 網址最多支援 9 個中途點，已自動帶入前 9 站與起終點。
+              </p>
+            )}
 
             {/* Google Workspace 快捷整合列（Calendar / Sheets / Docs） */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -554,7 +566,7 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
                                 href={`https://www.google.com/maps/search/停車場/@${stop.poi.lat},${stop.poi.lng},16z`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="px-2.5 py-1 rounded-lg bg-teal-500/15 text-teal-300 hover:bg-teal-100 flex items-center gap-1 font-medium transition"
+                                className="px-2.5 py-1 rounded-lg bg-teal-500/15 text-teal-300 hover:bg-teal-500/25 flex items-center gap-1 font-medium transition"
                               >
                                 找停車場
                               </a>
@@ -571,7 +583,7 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
                                 className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition cursor-pointer ${
                                   stop.activeRainyPlanB
                                     ? 'bg-sky-500/20 text-sky-300 font-medium'
-                                    : 'bg-[#22262e] text-zinc-400 hover:bg-sky-50 hover:text-sky-800'
+                                    : 'bg-[#22262e] text-zinc-400 hover:bg-sky-500/20 hover:text-sky-300'
                                 }`}
                               >
                                 <CloudRain className="w-3 h-3" />
@@ -601,6 +613,16 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
                               <RefreshCw className="w-3 h-3" />
                               換一個
                             </button>
+
+                            <button
+                              type="button"
+                              data-testid={`remove-btn-${idx}`}
+                              onClick={() => onRemoveStop(idx)}
+                              className="px-2.5 py-1 rounded-lg bg-[#22262e] text-zinc-400 hover:bg-rose-500/20 hover:text-rose-300 flex items-center gap-1 transition cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              移除
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -615,15 +637,18 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
                 className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-xs ${
                   plan.returnArrivalMinutes !== undefined &&
                   plan.returnArrivalMinutes > config.endMinutes + 15
-                    ? 'bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-600/25'
+                    ? 'bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-400/25'
                     : 'bg-[#191c21]/95 text-zinc-300 ring-1 ring-inset ring-white/[0.08]'
                 }`}
               >
                 <div className="flex items-center gap-2">
                   <Navigation className="w-3.5 h-3.5 shrink-0 text-teal-400" />
                   <span className="font-medium tabular-nums">
-                    第 {plan.stops.length} 站 → 返回出發點 ·{' '}
-                    {plan.returnLeg.modeLabel} {plan.returnLeg.distanceKm} km · 約{' '}
+                    第 {plan.stops.length} 站 →{' '}
+                    {config.returnDestination
+                      ? config.returnDestination.label || '自訂終點'
+                      : '返回出發點'}{' '}
+                    · {plan.returnLeg.modeLabel} {plan.returnLeg.distanceKm} km · 約{' '}
                     {plan.returnLeg.durationMinutes} 分鐘 ·{' '}
                     {plan.returnLeg.costLabel}
                   </span>
@@ -633,7 +658,8 @@ export const ItineraryTimeline: React.FC<ItineraryTimelineProps> = ({
                     data-testid="return-arrival-time"
                     className="font-bold tabular-nums px-2.5 py-1 rounded-full bg-teal-500 text-zinc-950"
                   >
-                    預計返抵時間：{formatMinutes(plan.returnArrivalMinutes)}
+                    {config.returnDestination ? '預計抵達終點：' : '預計返抵時間：'}
+                    {formatMinutes(plan.returnArrivalMinutes)}
                   </span>
                 )}
               </div>

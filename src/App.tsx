@@ -8,7 +8,11 @@ import {
 import { MapWorkspace } from './components/MapWorkspace';
 import { UserGuideModal } from './components/UserGuideModal';
 import { POIS } from './data/pois';
-import { decodeTripFromHash } from './engine/export';
+import {
+  decodeTripFromHash,
+  snapshotToPoi,
+  toPoiSnapshot,
+} from './engine/export';
 import {
   fetchGooglePlacesPois,
   getSavedGoogleMapsApiKey,
@@ -22,6 +26,7 @@ import {
   generateDayPlan,
   moveStopInPlan,
   recalculatePlanStops,
+  removeStopFromPlan,
   rerollSingleStop,
 } from './engine/scheduler';
 import type { TaiwanCityHub } from './data/taiwanRegions';
@@ -75,7 +80,7 @@ export function App() {
   const [mobileTarget, setMobileTarget] = useState<'map' | 'itinerary'>('map');
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationKey, setGenerationKey] = useState(0);
-  const [isPinningOrigin, setIsPinningOrigin] = useState(false);
+  const [pinMode, setPinMode] = useState<'none' | 'origin' | 'destination'>('none');
   const [showGuideModal, setShowGuideModal] = useState(false);
 
   const [gmapsKey, setGmapsKey] = useState(() => getSavedGoogleMapsApiKey());
@@ -106,22 +111,47 @@ export function App() {
       endMinutes: shared.endMinutes,
       budgetNtd: shared.budgetNtd,
       stayOverrides: shared.stayOverrides,
+      returnDestination: shared.returnDestination,
     };
     setConfig(restoredConfig);
     setFlyTrigger((n) => n + 1);
-    const matchedStops = shared.stopIds
-      .map((id) => POIS.find((p) => p.id === id))
-      .filter((p): p is POI => Boolean(p))
-      .map((poi) => ({
-        poi,
-        arrivalMinutes: 0,
-        departureMinutes: 0,
-        stayMinutes: 60,
-        isLocked: false,
-        isMealSlot: false,
-      }));
+
+    const snapshotMap = new Map(
+      (shared.stopSnapshots ?? []).map((snap) => [snap.id, snapshotToPoi(snap, shared.city)])
+    );
+    const extraFromSnapshots: POI[] = [];
+    const matchedPois: POI[] = [];
+
+    for (const id of shared.stopIds) {
+      const found = POIS.find((p) => p.id === id);
+      if (found) {
+        matchedPois.push(found);
+      } else {
+        const restored = snapshotMap.get(id);
+        if (restored) {
+          matchedPois.push(restored);
+          extraFromSnapshots.push(restored);
+        }
+      }
+    }
+
+    if (extraFromSnapshots.length > 0) {
+      setLivePois((prev) => mergePoiLists(prev, extraFromSnapshots));
+    }
+
+    const poolForRecalc = mergePoiLists(POIS, extraFromSnapshots);
+    const matchedStops = matchedPois.map((poi) => ({
+      poi,
+      arrivalMinutes: 0,
+      departureMinutes: 0,
+      stayMinutes: 60,
+      isLocked: false,
+      isMealSlot: false,
+    }));
     if (matchedStops.length > 0) {
-      setPlan(recalculatePlanStops(matchedStops, matchedStops.length, restoredConfig, POIS));
+      setPlan(
+        recalculatePlanStops(matchedStops, matchedStops.length, restoredConfig, poolForRecalc)
+      );
     }
   }, []);
 
@@ -217,20 +247,24 @@ export function App() {
       config.geoFilter.mode === 'radius'
         ? `r:${config.geoFilter.center.lat.toFixed(4)},${config.geoFilter.center.lng.toFixed(4)}`
         : `p:${config.geoFilter.coordinates.length}`;
-    return `${config.transportMode}|${config.startMinutes}|${config.endMinutes}|${geoSig}|${stopsSig}`;
+    const destSig = config.returnDestination
+      ? `d:${config.returnDestination.lat.toFixed(4)},${config.returnDestination.lng.toFixed(4)}`
+      : 'd:same';
+    return `${config.transportMode}|${config.startMinutes}|${config.endMinutes}|${geoSig}|${destSig}|${stopsSig}`;
   }, [
     config.transportMode,
     config.startMinutes,
     config.endMinutes,
     config.geoFilter,
+    config.returnDestination,
     plan.stops,
   ]);
 
   useEffect(() => {
-    if (!osrmRouteKey || plan.isOsrmRouted) return;
+    if (!osrmRouteKey || plan.isOsrmRouted || plan.osrmFallback) return;
     let cancelled = false;
     enrichPlanWithOsrm(plan, config).then((enriched) => {
-      if (!cancelled && enriched.isOsrmRouted) {
+      if (!cancelled && (enriched.isOsrmRouted || enriched.osrmFallback)) {
         setPlan(enriched);
       }
     });
@@ -305,6 +339,19 @@ export function App() {
     setPlan((prev) => moveStopInPlan(prev, index, direction, config, allPois));
   };
 
+  const handleRemoveStop = (index: number) => {
+    const { nextConfig, nextPlan } = removeStopFromPlan(
+      plan,
+      index,
+      allPois,
+      config
+    );
+    setConfig(nextConfig);
+    setPlan(nextPlan);
+    setToastMsg('已移除該站並重新計算時間軸');
+    setTimeout(() => setToastMsg(null), 2200);
+  };
+
   const handleCityPreset = (hub: TaiwanCityHub) => {
     const center = { lat: hub.lat, lng: hub.lng };
     const nextConfig: PlannerConfig = {
@@ -322,6 +369,7 @@ export function App() {
             ? config.geoFilter.intraZoneDistanceKm
             : 10,
       },
+      returnDestination: undefined,
       lockedPoiIds: [],
       excludedPoiIds: [],
       rainySwaps: {},
@@ -355,6 +403,7 @@ export function App() {
       savedAt: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }),
       config,
       stopIds: plan.stops.map((s) => s.poi.id),
+      stopSnapshots: plan.stops.map((s) => toPoiSnapshot(s.poi)),
     };
     const next = [...savedPlans.slice(-4), slot];
     setSavedPlans(next);
@@ -370,21 +419,44 @@ export function App() {
   const handleLoadPlan = (slot: SavedPlanSlot) => {
     setConfig(slot.config);
     setFlyTrigger((n) => n + 1);
-    const matchedStops = slot.stopIds
-      .map((id) => allPois.find((p) => p.id === id))
-      .filter((p): p is POI => Boolean(p))
-      .map((poi) => ({
-        poi,
-        arrivalMinutes: 0,
-        departureMinutes: 0,
-        stayMinutes: 60,
-        isLocked: false,
-        isMealSlot: false,
-      }));
+    const snapshotMap = new Map(
+      (slot.stopSnapshots ?? []).map((snap) => [snap.id, snapshotToPoi(snap, slot.config.city)])
+    );
+    const extraFromSnapshots: POI[] = [];
+    const matchedPois: POI[] = [];
+
+    for (const id of slot.stopIds) {
+      const found = allPois.find((p) => p.id === id);
+      if (found) {
+        matchedPois.push(found);
+      } else {
+        const restored = snapshotMap.get(id);
+        if (restored) {
+          matchedPois.push(restored);
+          extraFromSnapshots.push(restored);
+        }
+      }
+    }
+
+    if (extraFromSnapshots.length > 0) {
+      setLivePois((prev) => mergePoiLists(prev, extraFromSnapshots));
+    }
+
+    const poolForRecalc = mergePoiLists(allPois, extraFromSnapshots);
+    const matchedStops = matchedPois.map((poi) => ({
+      poi,
+      arrivalMinutes: 0,
+      departureMinutes: 0,
+      stayMinutes: 60,
+      isLocked: false,
+      isMealSlot: false,
+    }));
     if (matchedStops.length > 0) {
-      setPlan(recalculatePlanStops(matchedStops, matchedStops.length, slot.config, allPois));
+      setPlan(
+        recalculatePlanStops(matchedStops, matchedStops.length, slot.config, poolForRecalc)
+      );
     } else {
-      setPlan(generateDayPlan(allPois, slot.config));
+      setPlan(generateDayPlan(poolForRecalc, slot.config));
     }
     setToastMsg(`已切換至「${slot.label}」`);
     setTimeout(() => setToastMsg(null), 2500);
@@ -552,22 +624,19 @@ export function App() {
             searchResults={searchResults}
             isFetchingMap={isFetchingMap}
             isGenerating={isGenerating}
-            isPinningOrigin={isPinningOrigin}
+            pinMode={pinMode}
             mapDbStatus={mapDbStatus}
             onSearchQueryChange={setSearchQuery}
             onSearchSubmit={(kw) => handleFetchLiveMapDb(kw)}
             onFocusPoi={(id) => setFocusedPoiId(id)}
             onToggleLock={handleToggleLock}
-            onTogglePinOrigin={() => {
-              setIsPinningOrigin((prev) => {
-                const next = !prev;
-                if (next) {
-                  document
-                    .getElementById('map-section')
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
-                return next;
-              });
+            onChangePinMode={(mode) => {
+              setPinMode(mode);
+              if (mode !== 'none') {
+                document
+                  .getElementById('map-section')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
             }}
             onCityPreset={handleCityPreset}
             onChange={setConfig}
@@ -584,8 +653,8 @@ export function App() {
             plan={plan}
             focusedPoiId={focusedPoiId}
             flyTrigger={flyTrigger}
-            isPinningOrigin={isPinningOrigin}
-            onPinOriginDone={() => setIsPinningOrigin(false)}
+            pinMode={pinMode}
+            onPinDone={() => setPinMode('none')}
             onUpdateConfig={setConfig}
             onSelectPoi={(id) => setFocusedPoiId(id)}
             onToggleLock={handleToggleLock}
@@ -601,6 +670,7 @@ export function App() {
             onFocusStop={(id) => setFocusedPoiId(id)}
             onToggleLock={handleToggleLock}
             onRerollStop={handleRerollStop}
+            onRemoveStop={handleRemoveStop}
             onMoveStop={handleMoveStop}
             onAdjustStay={handleAdjustStay}
             onToggleRainyPlanB={handleToggleRainyPlanB}

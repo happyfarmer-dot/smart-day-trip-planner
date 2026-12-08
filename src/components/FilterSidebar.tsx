@@ -6,6 +6,7 @@ import {
   Clock,
   Compass,
   DollarSign,
+  Flag,
   Footprints,
   Loader2,
   MapPin,
@@ -29,7 +30,7 @@ import type {
   POI,
   TransportMode,
 } from '../types/planner';
-import { formatMinutes } from '../engine/scheduler';
+import { formatMinutes, getGeoCenter } from '../engine/scheduler';
 
 interface FilterSidebarProps {
   config: PlannerConfig;
@@ -38,13 +39,13 @@ interface FilterSidebarProps {
   searchResults: POI[];
   isFetchingMap: boolean;
   isGenerating?: boolean;
-  isPinningOrigin?: boolean;
+  pinMode?: 'none' | 'origin' | 'destination';
   mapDbStatus: string | null;
   onSearchQueryChange: (q: string) => void;
   onSearchSubmit: (keyword?: string) => void;
   onFocusPoi: (poiId: string) => void;
   onToggleLock: (poiId: string) => void;
-  onTogglePinOrigin?: () => void;
+  onChangePinMode?: (mode: 'none' | 'origin' | 'destination') => void;
   onCityPreset: (hub: TaiwanCityHub) => void;
   onChange: (updater: (prev: PlannerConfig) => PlannerConfig) => void;
   onTransportChange: (mode: TransportMode) => void;
@@ -80,13 +81,13 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   searchResults,
   isFetchingMap,
   isGenerating = false,
-  isPinningOrigin = false,
+  pinMode = 'none',
   mapDbStatus,
   onSearchQueryChange,
   onSearchSubmit,
   onFocusPoi,
   onToggleLock,
-  onTogglePinOrigin,
+  onChangePinMode,
   onCityPreset,
   onChange,
   onTransportChange,
@@ -168,23 +169,66 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           </div>
         </div>
 
-        {/* 01 欄位內直接釘選地圖起始點 */}
-        {onTogglePinOrigin && (
-          <button
-            type="button"
-            data-testid="pin-origin-btn"
-            onClick={onTogglePinOrigin}
-            className={`w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              isPinningOrigin
-                ? 'bg-red-500 text-white shadow-sm ring-2 ring-red-400/40'
-                : 'bg-[#22262e] text-zinc-100 hover:bg-[#2b303a] ring-1 ring-inset ring-white/10'
-            }`}
-          >
-            <MapPin className="w-3.5 h-3.5 text-red-400 shrink-0" />
-            {isPinningOrigin
-              ? '請點擊地圖釘選起始點（點此取消）'
-              : '在地圖上釘選起始點'}
-          </button>
+        {/* 01 欄位內直接釘選地圖起始點與 A 進 B 出終點 */}
+        {onChangePinMode && (
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              data-testid="pin-origin-btn"
+              onClick={() =>
+                onChangePinMode(pinMode === 'origin' ? 'none' : 'origin')
+              }
+              className={`w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                pinMode === 'origin'
+                  ? 'bg-red-500 text-white shadow-sm ring-2 ring-red-400/40'
+                  : 'bg-[#22262e] text-zinc-100 hover:bg-[#2b303a] ring-1 ring-inset ring-white/10'
+              }`}
+            >
+              <MapPin className="w-3.5 h-3.5 text-red-400 shrink-0" />
+              {pinMode === 'origin'
+                ? '請點擊地圖釘選起始點（點此取消）'
+                : '在地圖上釘選起始點'}
+            </button>
+
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+              <button
+                type="button"
+                data-testid="return-same-btn"
+                onClick={() => {
+                  onChangePinMode('none');
+                  onChange((prev) => ({ ...prev, returnDestination: undefined }));
+                }}
+                className={`py-1.5 px-2 rounded-xl font-medium transition cursor-pointer ${
+                  !config.returnDestination && pinMode !== 'destination'
+                    ? 'bg-teal-500/20 text-teal-300 ring-1 ring-inset ring-teal-400/30 font-semibold'
+                    : 'bg-[#22262e] text-zinc-400 hover:bg-[#2b303a]'
+                }`}
+              >
+                終點同出發點
+              </button>
+              <button
+                type="button"
+                data-testid="pin-dest-btn"
+                onClick={() =>
+                  onChangePinMode(pinMode === 'destination' ? 'none' : 'destination')
+                }
+                className={`py-1.5 px-2 rounded-xl font-medium flex items-center justify-center gap-1 transition cursor-pointer ${
+                  pinMode === 'destination'
+                    ? 'bg-amber-500 text-zinc-950 font-semibold shadow-sm'
+                    : config.returnDestination
+                      ? 'bg-amber-500/20 text-amber-300 ring-1 ring-inset ring-amber-400/30 font-semibold'
+                      : 'bg-[#22262e] text-zinc-400 hover:bg-[#2b303a]'
+                }`}
+              >
+                <Flag className="w-3 h-3 shrink-0" />
+                {pinMode === 'destination'
+                  ? '點地圖釘選終點'
+                  : config.returnDestination
+                    ? '已設不同終點'
+                    : '釘選不同終點'}
+              </button>
+            </div>
+          </div>
         )}
 
         {/* 雙模式切換 */}
@@ -193,24 +237,31 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             type="button"
             data-testid="mode-radius"
             onClick={() =>
-              onChange((prev) => ({
-                ...prev,
-                geoFilter: {
-                  mode: 'radius',
-                  center:
-                    prev.city === 'taichung'
-                      ? { lat: 24.155, lng: 120.655 }
-                      : { lat: 25.045, lng: 121.532 },
-                  maxDistanceKm:
-                    prev.geoFilter.mode === 'radius'
-                      ? prev.geoFilter.maxDistanceKm
-                      : 30,
-                  intraZoneDistanceKm:
-                    prev.geoFilter.mode === 'radius'
-                      ? prev.geoFilter.intraZoneDistanceKm
-                      : 10,
-                },
-              }))
+              onChange((prev) => {
+                const hub = TAIWAN_CITIES.find((c) => c.id === prev.city);
+                const center =
+                  prev.geoFilter.mode === 'polygon' &&
+                  prev.geoFilter.coordinates.length > 0
+                    ? getGeoCenter(prev.geoFilter)
+                    : hub
+                      ? { lat: hub.lat, lng: hub.lng }
+                      : getGeoCenter(prev.geoFilter);
+                return {
+                  ...prev,
+                  geoFilter: {
+                    mode: 'radius',
+                    center,
+                    maxDistanceKm:
+                      prev.geoFilter.mode === 'radius'
+                        ? prev.geoFilter.maxDistanceKm
+                        : 30,
+                    intraZoneDistanceKm:
+                      prev.geoFilter.mode === 'radius'
+                        ? prev.geoFilter.intraZoneDistanceKm
+                        : 10,
+                  },
+                };
+              })
             }
             className={`py-1.5 px-2.5 rounded-lg font-medium transition cursor-pointer ${
               config.geoFilter.mode === 'radius'
@@ -225,10 +276,13 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             data-testid="mode-polygon"
             onClick={() =>
               onChange((prev) => {
+                const hub = TAIWAN_CITIES.find((c) => c.id === prev.city);
                 const c =
-                  prev.city === 'taichung'
-                    ? { lat: 24.155, lng: 120.655 }
-                    : { lat: 25.045, lng: 121.532 };
+                  prev.geoFilter.mode === 'radius'
+                    ? prev.geoFilter.center
+                    : hub
+                      ? { lat: hub.lat, lng: hub.lng }
+                      : getGeoCenter(prev.geoFilter);
                 return {
                   ...prev,
                   geoFilter: {
@@ -385,7 +439,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 value={searchQuery}
                 onChange={(e) => onSearchQueryChange(e.target.value)}
                 placeholder="搜地圖景點、餐廳、咖啡..."
-                className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-white/[0.08] text-xs focus:outline-none focus:border-blue-500"
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-white/10 bg-[#111316] text-zinc-100 placeholder:text-zinc-500 text-xs focus:outline-none focus:border-teal-400"
               />
             </div>
             <button

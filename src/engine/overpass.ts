@@ -52,6 +52,102 @@ out center 220;
 `.trim();
 }
 
+const OSM_DAY_MAP: Record<string, number> = {
+  su: 0,
+  mo: 1,
+  tu: 2,
+  we: 3,
+  th: 4,
+  fr: 5,
+  sa: 6,
+};
+
+function expandOsmDays(token: string): number[] {
+  const days = new Set<number>();
+  const parts = token.toLowerCase().split(',');
+  for (const part of parts) {
+    const trimmed = part.trim();
+    const rangeMatch = trimmed.match(/^(su|mo|tu|we|th|fr|sa)\s*-\s*(su|mo|tu|we|th|fr|sa)$/);
+    if (rangeMatch) {
+      const start = OSM_DAY_MAP[rangeMatch[1]];
+      const end = OSM_DAY_MAP[rangeMatch[2]];
+      let d = start;
+      for (let guard = 0; guard < 7; guard++) {
+        days.add(d);
+        if (d === end) break;
+        d = (d + 1) % 7;
+      }
+    } else if (trimmed in OSM_DAY_MAP) {
+      days.add(OSM_DAY_MAP[trimmed]);
+    }
+  }
+  return Array.from(days);
+}
+
+export function parseOsmOpeningHours(raw?: string): {
+  openMinutes: number;
+  closeMinutes: number;
+  closedDays: number[];
+} {
+  const fallback = { openMinutes: 480, closeMinutes: 1320, closedDays: [] as number[] };
+  if (!raw || !raw.trim()) return fallback;
+  const trimmed = raw.trim();
+  if (/^24\s*\/\s*7$/i.test(trimmed)) {
+    return { openMinutes: 0, closeMinutes: 1440, closedDays: [] };
+  }
+
+  const openDays = new Set<number>();
+  const explicitlyClosed = new Set<number>();
+  let minOpen = Infinity;
+  let maxClose = -Infinity;
+  let parsedAny = false;
+
+  const rules = trimmed.split(';').map((r) => r.trim()).filter(Boolean);
+  for (const rule of rules) {
+    const offMatch = rule.match(/^([A-Za-z,\-\s]+?)\s+(?:off|closed)$/i);
+    if (offMatch) {
+      const days = expandOsmDays(offMatch[1]);
+      if (days.length > 0) {
+        days.forEach((d) => explicitlyClosed.add(d));
+        parsedAny = true;
+      }
+      continue;
+    }
+
+    const timeMatch = rule.match(/(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/);
+    if (!timeMatch) continue;
+    const o = Number(timeMatch[1]) * 60 + Number(timeMatch[2]);
+    let c = Number(timeMatch[3]) * 60 + Number(timeMatch[4]);
+    if (c <= o) c = Math.min(1440, c + 1440);
+    minOpen = Math.min(minOpen, o);
+    maxClose = Math.max(maxClose, Math.min(1440, c));
+    parsedAny = true;
+
+    const prefix = rule.slice(0, timeMatch.index ?? 0).trim();
+    if (prefix) {
+      const days = expandOsmDays(prefix);
+      days.forEach((d) => openDays.add(d));
+    } else {
+      for (let d = 0; d < 7; d++) openDays.add(d);
+    }
+  }
+
+  if (!parsedAny) return fallback;
+
+  const closedSet = new Set<number>(explicitlyClosed);
+  if (openDays.size > 0 && openDays.size < 7) {
+    for (let d = 0; d < 7; d++) {
+      if (!openDays.has(d)) closedSet.add(d);
+    }
+  }
+
+  return {
+    openMinutes: Number.isFinite(minOpen) ? minOpen : fallback.openMinutes,
+    closeMinutes: Number.isFinite(maxClose) ? maxClose : fallback.closeMinutes,
+    closedDays: Array.from(closedSet).sort((a, b) => a - b),
+  };
+}
+
 function mapOsmTagsToPoi(el: OverpassElement, _city: string): POI | null {
   const tags = el.tags;
   if (!tags || !tags.name) return null;
@@ -134,6 +230,8 @@ function mapOsmTagsToPoi(el: OverpassElement, _city: string): POI | null {
     ? ` · ${tags['addr:street']}${tags['addr:housenumber'] ?? ''}`
     : '';
 
+  const parsedHours = parseOsmOpeningHours(tags.opening_hours);
+
   return {
     id: `osm-${el.type}-${el.id}`,
     city: 'live',
@@ -144,9 +242,9 @@ function mapOsmTagsToPoi(el: OverpassElement, _city: string): POI | null {
     categories,
     suggestedMinutes,
     avgCostNtd,
-    openMinutes: 480,
-    closeMinutes: 1320,
-    closedDays: [],
+    openMinutes: parsedHours.openMinutes,
+    closeMinutes: parsedHours.closeMinutes,
+    closedDays: parsedHours.closedDays,
     isIndoor,
     highlight: `${typeLabel}${streetInfo}`,
   };

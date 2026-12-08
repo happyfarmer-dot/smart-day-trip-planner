@@ -5,7 +5,7 @@ import type {
   TransitLeg,
   TransportMode,
 } from '../types/planner';
-import { formatMinutes, getGeoCenter } from './scheduler';
+import { formatMinutes, getGeoCenter, getReturnTarget } from './scheduler';
 
 export interface OsrmLegMetric {
   distanceKm: number;
@@ -148,20 +148,25 @@ export async function enrichPlanWithOsrm(
   }
 
   const anchor = getGeoCenter(config.geoFilter);
+  const returnTarget = getReturnTarget(config);
   const hasOutbound = Boolean(plan.outboundLeg);
   const hasReturn = Boolean(plan.returnLeg);
 
   const waypoints: Array<{ lat: number; lng: number }> = [];
   if (hasOutbound) waypoints.push(anchor);
   plan.stops.forEach((s) => waypoints.push({ lat: s.poi.lat, lng: s.poi.lng }));
-  if (hasReturn) waypoints.push(anchor);
+  if (hasReturn) waypoints.push(returnTarget);
 
   if (waypoints.length < 2) return plan;
 
   const osrm = await fetchOsrmRoute(waypoints, config.transportMode, fetchFn);
   if (!osrm || osrm.legs.length !== waypoints.length - 1) {
-    // 失敗降級：維持原本 1.3x 估算
-    return plan;
+    // 失敗降級：維持原本 1.3x 估算並標記 osrmFallback
+    return {
+      ...plan,
+      isOsrmRouted: false,
+      osrmFallback: true,
+    };
   }
 
   let legIdx = 0;
@@ -252,6 +257,7 @@ export async function enrichPlanWithOsrm(
     returnArrivalMinutes,
     routeGeometry: osrm.geometry,
     isOsrmRouted: true,
+    osrmFallback: false,
     totalTransitCost,
     totalCostNtd,
     totalDistanceKm: Math.round(totalDistanceKm * 10) / 10,

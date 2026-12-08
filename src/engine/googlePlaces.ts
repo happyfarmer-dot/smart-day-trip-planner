@@ -101,6 +101,62 @@ export function estimatePriceLevelCost(
   return defaultCost;
 }
 
+export interface GoogleOpeningPeriod {
+  open?: { day?: number; hour?: number; minute?: number };
+  close?: { day?: number; hour?: number; minute?: number };
+}
+
+export function parseGoogleOpeningHours(regularOpeningHours?: {
+  periods?: GoogleOpeningPeriod[];
+}): { openMinutes: number; closeMinutes: number; closedDays: number[] } {
+  const fallback = { openMinutes: 480, closeMinutes: 1320, closedDays: [] as number[] };
+  const periods = regularOpeningHours?.periods;
+  if (!periods || periods.length === 0) return fallback;
+
+  // 24/7 indicator in Google Places: single period with day=0, hour=0, minute=0 and no close
+  if (
+    periods.length === 1 &&
+    periods[0].open?.day === 0 &&
+    (periods[0].open?.hour ?? 0) === 0 &&
+    !periods[0].close
+  ) {
+    return { openMinutes: 0, closeMinutes: 1440, closedDays: [] };
+  }
+
+  const openDays = new Set<number>();
+  let minOpen = Infinity;
+  let maxClose = -Infinity;
+
+  for (const p of periods) {
+    if (typeof p.open?.day !== 'number') continue;
+    openDays.add(p.open.day);
+    const o = (p.open.hour ?? 0) * 60 + (p.open.minute ?? 0);
+    minOpen = Math.min(minOpen, o);
+
+    if (p.close && typeof p.close.hour === 'number') {
+      let c = p.close.hour * 60 + (p.close.minute ?? 0);
+      if (p.close.day !== p.open.day || c <= o) {
+        c = 1440;
+      }
+      maxClose = Math.max(maxClose, Math.min(1440, c));
+    } else {
+      maxClose = 1440;
+    }
+  }
+
+  if (openDays.size === 0) return fallback;
+  const closedDays: number[] = [];
+  for (let d = 0; d < 7; d++) {
+    if (!openDays.has(d)) closedDays.push(d);
+  }
+
+  return {
+    openMinutes: Number.isFinite(minOpen) ? minOpen : fallback.openMinutes,
+    closeMinutes: Number.isFinite(maxClose) ? maxClose : fallback.closeMinutes,
+    closedDays,
+  };
+}
+
 function isLikelyTaiwanLand(lat: number, lng: number): boolean {
   if (lat < 21.88 || lat > 25.32 || lng < 120.02 || lng > 122.02) return false;
   // Exclude western Taiwan Strait open water
@@ -406,6 +462,7 @@ export async function fetchGooglePlacesPois(
         'rating',
         'userRatingCount',
         'priceLevel',
+        'regularOpeningHours',
       ];
 
       const allRaw: Array<{
@@ -417,6 +474,7 @@ export async function fetchGooglePlacesPois(
         rating?: number;
         userRatingCount?: number;
         priceLevel?: string;
+        regularOpeningHours?: { periods?: GoogleOpeningPeriod[] };
       }> = [];
 
       if (trimmedQuery) {
@@ -481,6 +539,7 @@ export async function fetchGooglePlacesPois(
         const isGenericTaiwan = !rawClean || /^(台灣|臺灣|taiwan)$/i.test(rawClean);
         const district = extractTaiwanDistrict(p.formattedAddress);
         const isDining = mapped.categories.includes('food') || mapped.categories.includes('cafe');
+        const hours = parseGoogleOpeningHours(p.regularOpeningHours);
         pois.push({
           id: `gmap-${p.id}`,
           placeId: p.id,
@@ -494,9 +553,9 @@ export async function fetchGooglePlacesPois(
           avgCostNtd: isDining
             ? estimatePriceLevelCost(p.priceLevel, mapped.avgCostNtd)
             : mapped.avgCostNtd,
-          openMinutes: 480,
-          closeMinutes: 1320,
-          closedDays: [],
+          openMinutes: hours.openMinutes,
+          closeMinutes: hours.closeMinutes,
+          closedDays: hours.closedDays,
           isIndoor: mapped.isIndoor,
           rating: p.rating,
           reviewCount: p.userRatingCount,

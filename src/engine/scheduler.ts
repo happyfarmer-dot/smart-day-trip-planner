@@ -260,16 +260,54 @@ export function findNearestRainyBackup(
   return best;
 }
 
+export function getReturnTarget(config: PlannerConfig): { lat: number; lng: number } {
+  return config.returnDestination ?? getGeoCenter(config.geoFilter);
+}
+
+function calcRouteTotalDistance(
+  ordered: POI[],
+  startCoord?: { lat: number; lng: number },
+  endCoord?: { lat: number; lng: number }
+): number {
+  if (ordered.length === 0) return 0;
+  let total = 0;
+  if (startCoord) {
+    total += calcStraightDistanceKm(startCoord, ordered[0]);
+  }
+  for (let i = 0; i < ordered.length - 1; i++) {
+    total += calcStraightDistanceKm(ordered[i], ordered[i + 1]);
+  }
+  const effectiveEnd = endCoord ?? startCoord;
+  if (effectiveEnd) {
+    total += calcStraightDistanceKm(ordered[ordered.length - 1], effectiveEnd);
+  }
+  return total;
+}
+
 export function optimizeRoute2Opt(
   pois: POI[],
-  startCoord?: { lat: number; lng: number }
+  startCoord?: { lat: number; lng: number },
+  endCoord?: { lat: number; lng: number }
 ): POI[] {
-  if (pois.length <= 2) return [...pois];
+  if (pois.length <= 1) return [...pois];
 
   const remaining = [...pois];
   const ordered: POI[] = [];
-  if (startCoord) ordered.push(remaining.shift()!);
-  else ordered.push(remaining.shift()!);
+
+  if (startCoord) {
+    let bestStartIdx = 0;
+    let bestStartDist = Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const d = calcStraightDistanceKm(startCoord, remaining[i]);
+      if (d < bestStartDist) {
+        bestStartDist = d;
+        bestStartIdx = i;
+      }
+    }
+    ordered.push(remaining.splice(bestStartIdx, 1)[0]);
+  } else {
+    ordered.push(remaining.shift()!);
+  }
 
   while (remaining.length > 0) {
     const last = ordered[ordered.length - 1];
@@ -285,21 +323,35 @@ export function optimizeRoute2Opt(
     ordered.push(remaining.splice(bestIdx, 1)[0]);
   }
 
+  if (ordered.length <= 2) {
+    if (ordered.length === 2 && (startCoord || endCoord)) {
+      const swapped = [ordered[1], ordered[0]];
+      if (
+        calcRouteTotalDistance(swapped, startCoord, endCoord) + 0.01 <
+        calcRouteTotalDistance(ordered, startCoord, endCoord)
+      ) {
+        return swapped;
+      }
+    }
+    return ordered;
+  }
+
+  let bestDist = calcRouteTotalDistance(ordered, startCoord, endCoord);
   let improved = true;
   let guard = 0;
-  while (improved && guard++ < 50) {
+  while (improved && guard++ < 60) {
     improved = false;
-    for (let i = 1; i < ordered.length - 2; i++) {
-      for (let j = i + 2; j < ordered.length - 1; j++) {
-        const d1 =
-          calcStraightDistanceKm(ordered[i], ordered[i + 1]) +
-          calcStraightDistanceKm(ordered[j], ordered[j + 1]);
-        const d2 =
-          calcStraightDistanceKm(ordered[i], ordered[j]) +
-          calcStraightDistanceKm(ordered[i + 1], ordered[j + 1]);
-        if (d2 + 0.01 < d1) {
-          const reversed = ordered.slice(i + 1, j + 1).reverse();
-          ordered.splice(i + 1, j - i, ...reversed);
+    for (let i = 0; i < ordered.length - 1; i++) {
+      for (let j = i + 1; j < ordered.length; j++) {
+        const candidate = [
+          ...ordered.slice(0, i),
+          ...ordered.slice(i, j + 1).reverse(),
+          ...ordered.slice(j + 1),
+        ];
+        const candDist = calcRouteTotalDistance(candidate, startCoord, endCoord);
+        if (candDist + 0.01 < bestDist) {
+          ordered.splice(0, ordered.length, ...candidate);
+          bestDist = candDist;
           improved = true;
         }
       }
@@ -408,12 +460,13 @@ export function summarizePlan(
     }
   });
 
-  const anchor = getGeoCenter(config.geoFilter);
+  const returnTarget = getReturnTarget(config);
   const returnLeg =
-    config.geoFilter.mode === 'radius' && stops.length > 0
+    (config.geoFilter.mode === 'radius' || Boolean(config.returnDestination)) &&
+    stops.length > 0
       ? estimateTransitLeg(
           stops[stops.length - 1].poi,
-          anchor,
+          returnTarget,
           config.transportMode
         )
       : undefined;
@@ -654,14 +707,23 @@ export function generateDayPlan(allPois: POI[], config: PlannerConfig): DayPlan 
         ? attractionPoolAll
         : eligible;
 
+    const returnTarget = getReturnTarget(config);
+    const hasReturnTarget = isRadiusMode || Boolean(config.returnDestination);
     const lastReturnEst =
-      isRadiusMode && lastPoi
-        ? estimateTransitLeg(lastPoi, anchor, config.transportMode).durationMinutes
+      hasReturnTarget && lastPoi
+        ? estimateTransitLeg(lastPoi, returnTarget, config.transportMode).durationMinutes
         : 0;
     const remainingBeforeTargetReturn = config.endMinutes - (curTime + lastReturnEst);
     const shouldExpandBeyondZone =
       remainingBeforeTargetReturn >= 240 ||
       (config.endMinutes >= 1260 && remainingBeforeTargetReturn >= 120);
+
+    const spentSoFar =
+      (initialOutbound ? initialOutbound.estimatedCostNtd : 0) +
+      chosen.reduce((sum, p) => sum + p.avgCostNtd, 0);
+    const remainingBudget = Math.max(0, config.budgetNtd - spentSoFar);
+    const remainingSlots = Math.max(1, maxStops - chosen.length);
+    const budgetPerRemainingStop = remainingBudget / remainingSlots;
 
     let candidates = filterUnused(primaryPool);
     if (candidates.length === 0 && shouldExpandBeyondZone) {
@@ -690,8 +752,8 @@ export function generateDayPlan(allPois: POI[], config: PlannerConfig): DayPlan 
       const departure = arrival + stay;
 
       const isOpen = arrival >= cand.openMinutes && departure <= cand.closeMinutes;
-      const returnTransit = isRadiusMode
-        ? estimateTransitLeg(cand, anchor, config.transportMode)
+      const returnTransit = hasReturnTarget
+        ? estimateTransitLeg(cand, returnTarget, config.transportMode)
         : { durationMinutes: 0 };
       const fitsTime =
         departure + returnTransit.durationMinutes <= config.endMinutes + 15;
@@ -703,6 +765,15 @@ export function generateDayPlan(allPois: POI[], config: PlannerConfig): DayPlan 
       if (!isOpen) score += 200;
       if (!fitsTime) score += 300;
       if (isChainFastFood(cand)) score += 40; // Downweight chain fast food
+
+      // Budget-aware scoring without mutating POI prices
+      const projectedCost = spentSoFar + transit.estimatedCostNtd + cand.avgCostNtd;
+      if (projectedCost > config.budgetNtd) {
+        score += (projectedCost - config.budgetNtd) / 20 + 25;
+      } else if (budgetPerRemainingStop >= 350 && cand.avgCostNtd >= 200) {
+        // Generous budget: mildly favor higher-rated mid/upscale dining or experiences
+        score -= Math.min(6, (cand.avgCostNtd / 200) * (cand.rating ?? 4.0) * 0.5);
+      }
 
       if (config.budgetTendency === 'saver') {
         score += cand.avgCostNtd / 50;
@@ -759,19 +830,76 @@ export function generateDayPlan(allPois: POI[], config: PlannerConfig): DayPlan 
     }
   }
 
-  const ordered = optimizeRoute2Opt(chosen, anchor);
+  const returnTarget = getReturnTarget(config);
+  const rawOrdered = optimizeRoute2Opt(chosen, anchor, returnTarget);
+
+  // Protect meal slots after 2-opt: ensure food stops stay near lunch (11:00-14:00) or dinner (17:00-20:00)
+  const ordered = [...rawOrdered];
+  const initialStartOutbound =
+    isRadiusMode && ordered[0]
+      ? estimateTransitLeg(anchor, ordered[0], config.transportMode)
+      : undefined;
+  const previewStops = buildStopsFromSequence(
+    ordered,
+    config,
+    allPois,
+    initialStartOutbound
+  );
+  for (let i = 0; i < ordered.length; i++) {
+    const poi = ordered[i];
+    if (!poi.categories.includes('food')) continue;
+    const arr = previewStops[i]?.arrivalMinutes ?? 0;
+    const inReasonableMeal =
+      (arr >= 660 && arr <= 840) || (arr >= 1020 && arr <= 1200);
+    if (!inReasonableMeal) {
+      // Find a non-food slot whose arrival time IS inside a meal window and swap
+      const targetIdx = previewStops.findIndex(
+        (s, idx) =>
+          idx !== i &&
+          !ordered[idx].categories.includes('food') &&
+          ((s.arrivalMinutes >= 660 && s.arrivalMinutes <= 840) ||
+            (s.arrivalMinutes >= 1020 && s.arrivalMinutes <= 1200))
+      );
+      if (targetIdx !== -1) {
+        [ordered[i], ordered[targetIdx]] = [ordered[targetIdx], ordered[i]];
+      }
+    }
+  }
+
   const finalOutbound =
     isRadiusMode && ordered[0]
       ? estimateTransitLeg(anchor, ordered[0], config.transportMode)
       : undefined;
 
-  const stops = buildStopsFromSequence(ordered, config, allPois, finalOutbound);
+  let stops = buildStopsFromSequence(ordered, config, allPois, finalOutbound);
+
+  // Guard against post-2-opt return-time overshoot
+  if ((isRadiusMode || Boolean(config.returnDestination)) && stops.length > 1) {
+    while (stops.length > 1) {
+      const last = stops[stops.length - 1];
+      const retLeg = estimateTransitLeg(
+        last.poi,
+        returnTarget,
+        config.transportMode
+      );
+      if (last.departureMinutes + retLeg.durationMinutes <= config.endMinutes + 15) {
+        break;
+      }
+      if (last.isLocked) break;
+      ordered.pop();
+      const nextOutbound =
+        isRadiusMode && ordered[0]
+          ? estimateTransitLeg(anchor, ordered[0], config.transportMode)
+          : undefined;
+      stops = buildStopsFromSequence(ordered, config, allPois, nextOutbound);
+    }
+  }
 
   // Align return arrival time within 30 minutes of configured endMinutes
-  if (isRadiusMode && stops.length > 0 && !config.stayOverrides) {
+  if ((isRadiusMode || Boolean(config.returnDestination)) && stops.length > 0 && !config.stayOverrides) {
     const retLeg = estimateTransitLeg(
       stops[stops.length - 1].poi,
-      anchor,
+      returnTarget,
       config.transportMode
     );
     let estReturn =
@@ -794,61 +922,6 @@ export function generateDayPlan(allPois: POI[], config: PlannerConfig): DayPlan 
         progressed = true;
       }
       if (!progressed) break;
-    }
-  }
-
-  // Align total cost within -10% (90% ~ 100%) of configured budgetNtd
-  if (stops.length > 0 && config.budgetNtd >= 500) {
-    const minTarget = Math.ceil(config.budgetNtd * 0.9);
-    const idealTarget = Math.round(config.budgetNtd * 0.95);
-    let currentCost =
-      (finalOutbound ? finalOutbound.estimatedCostNtd : 0) +
-      stops.reduce(
-        (sum, s) =>
-          sum + s.poi.avgCostNtd + (s.transitFromPrev?.estimatedCostNtd ?? 0),
-        0
-      );
-
-    if (currentCost < minTarget) {
-      // Prefer food, cafe, shop, and paid stops first; fall back to all stops
-      const spendableIndices = stops
-        .map((s, idx) => ({
-          idx,
-          weight:
-            s.poi.categories.includes('food') ||
-            s.poi.categories.includes('cafe') ||
-            s.poi.categories.includes('shop')
-              ? 2
-              : s.poi.avgCostNtd > 0
-                ? 1
-                : 0,
-        }))
-        .filter((x) => x.weight > 0)
-        .map((x) => x.idx);
-
-      const targetIndices =
-        spendableIndices.length > 0
-          ? spendableIndices
-          : stops.map((_, idx) => idx);
-
-      // Clone POI objects before adjusting avgCostNtd so global POIS is never mutated
-      for (const idx of targetIndices) {
-        stops[idx] = { ...stops[idx], poi: { ...stops[idx].poi } };
-      }
-
-      let budgetGuard = 0;
-      while (currentCost < idealTarget && budgetGuard++ < 400) {
-        let progressed = false;
-        for (const idx of targetIndices) {
-          const step = idealTarget - currentCost >= 50 ? 50 : idealTarget - currentCost;
-          if (step <= 0 || currentCost + step > config.budgetNtd) break;
-          stops[idx].poi.avgCostNtd += step;
-          currentCost += step;
-          progressed = true;
-          if (currentCost >= idealTarget) break;
-        }
-        if (!progressed) break;
-      }
     }
   }
 
@@ -972,6 +1045,41 @@ export function rerollSingleStop(
 
   const nextPlan = recalculatePlanStops(
     updatedStops,
+    currentPlan.eligibleCount,
+    nextConfig,
+    allPois
+  );
+
+  return { nextConfig, nextPlan };
+}
+
+export function removeStopFromPlan(
+  currentPlan: DayPlan,
+  stopIndex: number,
+  allPois: POI[],
+  config: PlannerConfig
+): { nextConfig: PlannerConfig; nextPlan: DayPlan } {
+  const target = currentPlan.stops[stopIndex];
+  if (!target) return { nextConfig: config, nextPlan: currentPlan };
+
+  const targetId = target.originalOutdoorPoi?.id ?? target.poi.id;
+  const nextExcluded = Array.from(new Set([...config.excludedPoiIds, targetId]));
+  const nextLocked = config.lockedPoiIds.filter(
+    (id) => id !== targetId && id !== target.poi.id
+  );
+  const nextRainySwaps = { ...config.rainySwaps };
+  delete nextRainySwaps[targetId];
+
+  const nextConfig: PlannerConfig = {
+    ...config,
+    excludedPoiIds: nextExcluded,
+    lockedPoiIds: nextLocked,
+    rainySwaps: nextRainySwaps,
+  };
+
+  const remainingStops = currentPlan.stops.filter((_, idx) => idx !== stopIndex);
+  const nextPlan = recalculatePlanStops(
+    remainingStops,
     currentPlan.eligibleCount,
     nextConfig,
     allPois
